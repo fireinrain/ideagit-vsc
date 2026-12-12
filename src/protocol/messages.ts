@@ -244,10 +244,11 @@ export type CommitWebviewToHost =
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
   | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean }>
   | Envelope<'amend.prepare', Record<string, never>>
+  | Envelope<'layout.save', { panes: Record<string, number> }>
   | Envelope<'refresh', Record<string, never>>;
 
 export type CommitHostToWebview =
-  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string }>
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; layout?: Record<string, number> }>
   | Envelope<'changes', {
       headLabel: string;
       operationLabel: string;
@@ -304,6 +305,11 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       const group = payload['group'];
       if (!path || !isChangeGroupId(group)) return undefined;
       return { ...base, type, payload: { path, group } };
+    }
+    case 'layout.save': {
+      const panes = sanitizeLayout(payload['panes']);
+      if (!panes) return undefined;
+      return { ...base, type, payload: { panes } };
     }
     case 'commit.execute': {
       const message = readString(payload['message'], 5000);

@@ -41,11 +41,69 @@ let committing = false;
 
 initIcons();
 
+const app = required('app');
+const horizontalSplitter = required('splitter-horizontal');
+
+const MIN_CHANGES_HEIGHT = 100;
+const MAX_CHANGES_HEIGHT = 900;
+let changesHeight = 260;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function applyLayout(): void {
+  app.style.setProperty('--changes-height', `${Math.round(changesHeight)}px`);
+}
+
+function initLayout(layout?: Record<string, number>): void {
+  const saved = layout?.['changesHeight'];
+  if (typeof saved === 'number') changesHeight = clamp(saved, MIN_CHANGES_HEIGHT, MAX_CHANGES_HEIGHT);
+  applyLayout();
+}
+
+function persistLayout(): void {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    vscode.postMessage({
+      v: PROTOCOL_VERSION,
+      requestId: nextId(),
+      type: 'layout.save',
+      repoId: state.selectedRepoId,
+      payload: { panes: { changesHeight: Math.round(changesHeight) } },
+    });
+  }, 300);
+}
+
+horizontalSplitter.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  const startY = event.clientY;
+  const initial = changesHeight;
+  horizontalSplitter.setPointerCapture(event.pointerId);
+  const onMove = (moveEvent: PointerEvent): void => {
+    changesHeight = clamp(initial + (moveEvent.clientY - startY), MIN_CHANGES_HEIGHT, MAX_CHANGES_HEIGHT);
+    applyLayout();
+  };
+  const onUp = (): void => {
+    horizontalSplitter.removeEventListener('pointermove', onMove);
+    horizontalSplitter.removeEventListener('pointerup', onUp);
+    horizontalSplitter.removeEventListener('pointercancel', onUp);
+    persistLayout();
+  };
+  horizontalSplitter.addEventListener('pointermove', onMove);
+  horizontalSplitter.addEventListener('pointerup', onUp);
+  horizontalSplitter.addEventListener('pointercancel', onUp);
+});
+
+applyLayout();
+
 window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) => {
   const message = event.data;
   switch (message.type) {
     case 'init':
       renderInit(message.payload.repos, message.payload.selectedRepoId);
+      initLayout(message.payload.layout);
       break;
     case 'changes':
       renderChanges(message.payload);

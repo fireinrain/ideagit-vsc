@@ -75,7 +75,7 @@
 ## Phase 6 - Polish
 [x] IDEA-style keybindings (Log/Commit defaults, fully configurable)
 [ ] Context menus on all views
-[~] Layout persistence: Log view splitters (details width, diff height); Commit view not yet
+[x] Layout persistence: Log view splitters (details width, diff height) and Commit view (changes height)
 [x] Diagnostics command and sanitized log export
 [ ] Localization and accessibility audit
 [ ] GitHub / GitLab integration

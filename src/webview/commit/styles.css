@@ -75,6 +75,7 @@ button:disabled {
 }
 
 .app {
+  --changes-height: 260px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   height: 100vh;
@@ -112,14 +113,28 @@ button:disabled {
 
 .body {
   display: grid;
-  grid-template-rows: minmax(120px, 55%) minmax(0, 1fr);
+  grid-template-rows: var(--changes-height) 4px minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
 }
 
+.splitter {
+  background: transparent;
+  min-width: 0;
+  min-height: 0;
+}
+
+.splitter:hover,
+.splitter:active {
+  background: var(--vscode-focusBorder);
+}
+
+.splitter-horizontal {
+  cursor: row-resize;
+}
+
 .changes-pane {
   overflow: auto;
-  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
   min-height: 0;
 }
 

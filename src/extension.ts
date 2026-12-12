@@ -120,13 +120,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const shelfView = vscode.window.createTreeView('ideagit.shelves', { treeDataProvider: shelfTree });
   const branchTree = new BranchTreeProvider(registry, refreshCoordinator, context.extensionUri);
   const branchView = vscode.window.createTreeView('ideagit.branches', { treeDataProvider: branchTree });
+  const layoutStore = new LayoutStore(context.workspaceState);
   const logView = new LogViewProvider(
     {
       registry,
       refresh: refreshCoordinator,
       logService,
       commitActions,
-      layout: new LayoutStore(context.workspaceState),
+      layout: layoutStore,
       logger,
     },
     context.extensionUri,
@@ -135,7 +136,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const remoteService = new RemoteService(registry, refreshCoordinator, logger);
   const operationService = new OperationService(registry, refreshCoordinator, logger);
   const commitView = new CommitViewProvider(
-    { registry, changes: changesService, refresh: refreshCoordinator, commitChecks, logger },
+    { registry, changes: changesService, refresh: refreshCoordinator, commitChecks, layout: layoutStore, logger },
     context.extensionUri,
   );
 

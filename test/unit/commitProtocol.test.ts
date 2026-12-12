@@ -102,4 +102,11 @@ describe('parseCommitWebviewMessage', () => {
     ).toBeUndefined();
     expect(parseCommitWebviewMessage({ ...base, v: 2, type: 'ready', payload: {} })).toBeUndefined();
   });
+
+  it('validates layout.save payloads', () => {
+    expect(
+      parseCommitWebviewMessage({ ...base, type: 'layout.save', payload: { panes: { changesHeight: 300 } } }),
+    ).toMatchObject({ payload: { panes: { changesHeight: 300 } } });
+    expect(parseCommitWebviewMessage({ ...base, type: 'layout.save', payload: { panes: { changesHeight: 'x' } } })).toBeUndefined();
+  });
 });

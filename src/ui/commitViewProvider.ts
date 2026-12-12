@@ -20,12 +20,14 @@ import type { ChangeGroupId, GroupedChange } from '../domain/status/changeGroups
 import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
 import type { CommitChecksService } from '../application/commitCheckRegistry';
+import type { LayoutStore } from '../persistence/layoutStore';
 
 export interface CommitViewDeps {
   registry: RepositoryRegistry;
   changes: ChangesService;
   refresh: RefreshCoordinator;
   commitChecks: CommitChecksService;
+  layout: LayoutStore;
   logger: Logger;
 }
 
@@ -173,6 +175,9 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         case 'refresh':
           await this.sendChanges();
           break;
+        case 'layout.save':
+          await this.deps.layout.save('commit', message.payload.panes);
+          break;
       }
     } catch (error) {
       this.deps.logger.error('Commit webview request failed', error);
@@ -211,6 +216,8 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     });
     const payload: HostPayload<'init'> = { repos };
     if (this.selectedRepoId) payload.selectedRepoId = this.selectedRepoId;
+    const layout = this.deps.layout.get('commit');
+    if (layout) payload.layout = layout;
     this.send('init', payload, this.selectedRepoId);
   }
 
@@ -543,7 +550,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
   <title>Commit</title>
 </head>
 <body data-icon-base="${iconBaseUri}">
-  <div class="app">
+  <div class="app" id="app">
     <header class="toolbar">
       <select id="repo-select" aria-label="Repository"></select>
       <span id="head-label" class="branch-chip"></span>
@@ -555,6 +562,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
       <section class="changes-pane">
         <div id="changes" class="changes"></div>
       </section>
+      <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize changes pane"></div>
       <section class="diff-pane">
         <div class="pane-title">
           <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>
