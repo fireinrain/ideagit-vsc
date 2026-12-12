@@ -268,14 +268,17 @@ window.addEventListener('blur', closeCommitMenu);
 
 interface MenuItem {
   label: string;
-  action: 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase';
+  action: 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase' | 'createTag' | 'resetHere' | 'compareWithLocal';
 }
 
 const MENU_ITEMS: MenuItem[] = [
   { label: 'Copy Commit Hash', action: 'copyHash' },
   { label: 'Checkout Revision', action: 'checkout' },
   { label: 'New Branch from Commit…', action: 'createBranch' },
+  { label: 'Create Tag…', action: 'createTag' },
   { label: 'Interactive Rebase from Here…', action: 'interactiveRebase' },
+  { label: 'Reset Current Branch Here…', action: 'resetHere' },
+  { label: 'Compare with Local', action: 'compareWithLocal' },
 ];
 
 interface MenuEntry {

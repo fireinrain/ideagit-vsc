@@ -326,6 +326,10 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       await vscode.commands.executeCommand('ideagit.interactiveRebase', repoId, hash);
       return;
     }
+    if (action === 'compareWithLocal') {
+      await this.compareWithLocal(hash);
+      return;
+    }
     const label = action === 'checkout' ? 'Checking out…' : action === 'createBranch' ? 'Creating branch…' : 'Copying…';
     this.setBusy(true, label);
     let changed = false;
@@ -339,6 +343,43 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       await this.sendInit();
       await this.queryLog(this.currentFilter);
     }
+  }
+
+  private async compareWithLocal(hash: string): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return;
+
+    const selection = await this.deps.logService.selectCommit(repoId, hash);
+    if (!selection) return;
+    const files = selection.details.files;
+    if (files.length === 0) {
+      void vscode.window.showInformationMessage('This commit has no changed files.');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      files.map((file) => ({ label: file.path, description: file.status, file })),
+      { placeHolder: `Compare ${hash.slice(0, 8)} with working tree` },
+    );
+    if (!picked) return;
+
+    const rootUri = vscode.Uri.file(entry.identity.rootPath);
+    // A file deleted by the commit only exists on the parent side.
+    const leftRef = picked.file.status === 'D' ? selection.parentHash : hash;
+    const leftUri = gitBlobUri(rootUri, repoId, leftRef, picked.file.path);
+    const rightUri = vscode.Uri.joinPath(rootUri, picked.file.path);
+    const rightExists = await vscode.workspace.fs.stat(rightUri).then(
+      () => true,
+      () => false,
+    );
+    await vscode.commands.executeCommand(
+      'vscode.diff',
+      leftUri,
+      rightExists ? rightUri : emptyDocumentUri(),
+      `${picked.file.path} (${hash.slice(0, 8)} ↔ working tree)`,
+      { preview: true },
+    );
   }
 
   private async previewFile(hash: string, parentHash: string, filePath: string): Promise<void> {    const repoId = this.resolveRepoId();

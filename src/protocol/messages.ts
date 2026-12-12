@@ -49,7 +49,14 @@ export interface Envelope<TType extends string, TPayload> {
   payload: TPayload;
 }
 
-export type CommitAction = 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase';
+export type CommitAction =
+  | 'copyHash'
+  | 'checkout'
+  | 'createBranch'
+  | 'interactiveRebase'
+  | 'createTag'
+  | 'resetHere'
+  | 'compareWithLocal';
 
 // ---------------------------------------------------------------------------
 // Webview -> Host
@@ -146,10 +153,17 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
       const hash = readHash(payload['hash']);
       const action = payload['action'];
       if (!hash) return undefined;
-      if (action !== 'copyHash' && action !== 'checkout' && action !== 'createBranch' && action !== 'interactiveRebase') {
-        return undefined;
-      }
-      return { ...base, type, payload: { hash, action } };
+      const allowed: CommitAction[] = [
+        'copyHash',
+        'checkout',
+        'createBranch',
+        'interactiveRebase',
+        'createTag',
+        'resetHere',
+        'compareWithLocal',
+      ];
+      if (!allowed.includes(action as CommitAction)) return undefined;
+      return { ...base, type, payload: { hash, action: action as CommitAction } };
     }
     case 'file.select':
     case 'diff.open': {

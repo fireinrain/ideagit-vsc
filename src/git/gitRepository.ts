@@ -686,6 +686,32 @@ export class GitRepository {
     return result.stdout.toString('utf8').trim();
   }
 
+  async isValidTagName(name: string): Promise<boolean> {
+    if (!name || name.startsWith('-')) return false;
+    const result = await this.runner.run({
+      args: ['check-ref-format', `refs/tags/${name}`],
+      cwd: this.rootPath,
+    });
+    return result.exitCode === 0;
+  }
+
+  /** Creates a lightweight tag, or an annotated one when a message is given. */
+  async createTag(name: string, ref: string, message?: string): Promise<void> {
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      const args = ['tag'];
+      if (message) args.push('-a', name, '-m', message, ref);
+      else args.push(name, ref);
+      await this.exec(args);
+    });
+  }
+
+  /** Moves the current branch. `hard` also resets index and working tree. */
+  async reset(mode: 'soft' | 'mixed' | 'hard', ref: string): Promise<void> {
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      await this.exec(['reset', `--${mode}`, ref]);
+    });
+  }
+
   /** Changed files between any two revisions. */
   async changedFilesBetween(from: string, to: string): Promise<FileChangeEntry[]> {
     const result = await this.exec(['diff', '--name-status', '-z', '-M', from, to]);

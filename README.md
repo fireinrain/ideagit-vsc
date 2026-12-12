@@ -25,7 +25,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   - inline diff preview and "Open Diff" in the native diff editor;
   - first-parent default for merge commits, with a parent switcher;
   - commit context menu: copy hash, checkout revision (dirty preflight, no
-    auto-stash), create branch from commit.
+    auto-stash), create branch, create tag, interactive rebase, reset current
+    branch here (soft/mixed; hard requires typing RESET) and compare with local.
 - Status refresh from Git metadata watchers, VS Code editor events, window
   focus and manual refresh. The Log reloads only when HEAD changes (or on
   demand).

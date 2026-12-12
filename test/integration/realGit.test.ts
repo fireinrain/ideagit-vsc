@@ -995,6 +995,33 @@ describe('GitRepository (CLI port)', () => {
     await git.applyToIndex(buildPatchWithHunks(stagedFile, [0]), true);
     expect(await git.diffIndexToHead(['file.txt'])).toBe('');
   });
+
+  it('creates tags and resets the current branch with the requested mode', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a\n');
+    const first = repo.commit('first');
+    repo.write('a.txt', 'b\n');
+    repo.commit('second');
+
+    const git = await cliRepository(repo);
+    expect(await git.isValidTagName('v1.0')).toBe(true);
+    expect(await git.isValidTagName('bad tag')).toBe(false);
+    expect(await git.isValidTagName('-danger')).toBe(false);
+
+    await git.createTag('v1.0', first);
+    expect(repo.git('rev-parse', 'v1.0')).toBe(first);
+    await git.createTag('v2.0', first, 'annotated tag');
+    expect(repo.git('tag', '-n', 'v2.0')).toContain('annotated tag');
+
+    repo.write('a.txt', 'c\n');
+    await git.reset('soft', first);
+    expect(repo.git('rev-parse', 'HEAD')).toBe(first);
+    expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('c\n');
+
+    await git.reset('hard', first);
+    expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a\n');
+    expect(repo.gitRaw('status', '--porcelain').toString('utf8').trim()).toBe('');
+  });
 });
 
 describe('GitRunner', () => {
