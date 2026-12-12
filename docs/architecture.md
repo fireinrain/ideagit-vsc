@@ -118,8 +118,11 @@ src/
 │   └── parsers/                 porcelain v2, for-each-ref, log, worktree
 ├── application/                 RepositoryRegistry, RefreshCoordinator, LogService
 ├── protocol/messages.ts         shared webview protocol
-├── ui/                          status bar, tree, log view, diff providers
-└── webview/log/                 webview client + styles
+├── ui/                          status bar, trees, views, diff providers
+└── webview/
+    ├── shared/                  icons, layout helpers, base.css
+    ├── log/                     Git Log client
+    └── commit/                  Commit workbench client
 resources/icons/                 IntelliJ Platform icons (+ provenance README)
 test/
 ├── unit/                        parsers, DAG, protocol, filters, paths
