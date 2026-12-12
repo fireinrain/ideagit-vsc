@@ -47,7 +47,9 @@ button {
   background: var(--vscode-button-background);
   border: none;
   border-radius: 2px;
-  padding: 2px 10px;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -62,8 +64,12 @@ button:disabled {
 }
 
 .icon-button {
-  padding: 1px 8px;
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
 }
 
 .icon {
@@ -272,13 +278,13 @@ button:disabled {
   margin-left: auto;
   display: flex;
   gap: 4px;
-  opacity: 0;
 }
 
 .file-action {
+  height: 18px;
   padding: 0 6px;
   font-size: 10px;
-  line-height: 15px;
+  line-height: 18px;
   color: var(--vscode-button-secondaryForeground);
   background: var(--vscode-button-secondaryBackground);
 }
@@ -358,9 +364,10 @@ button:disabled {
 }
 
 .hunk-action {
+  height: 18px;
   padding: 0 6px;
   font-size: 10px;
-  line-height: 15px;
+  line-height: 18px;
 }
 
 .hunk-body {
