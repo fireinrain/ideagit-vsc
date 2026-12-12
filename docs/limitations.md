@@ -6,8 +6,8 @@ planned work presented as done.
 ## Not implemented yet
 
 - Commit workbench: grouped changes, file diff, file-level stage/unstage,
-  discard, index-only commit, amend and commit checks are implemented;
-  hunk-level staging and sign-off remain (Phase 2).
+  hunk-level stage/unstage, discard, index-only commit, amend and commit checks
+  are implemented; line-level staging and sign-off remain (Phase 2).
 - Commit checks: the built-in check validates message, staged files and
   conflicts. The provider API is exported for other extensions, but no
   language-specific providers (ESLint, gofmt, ...) are shipped.

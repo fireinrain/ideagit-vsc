@@ -151,6 +151,9 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         case 'file.discard':
           await this.discardFile(message.payload.path, message.payload.group);
           break;
+        case 'hunk.apply':
+          await this.applyHunk(message.payload.path, message.payload.group, message.payload.hunkIndex);
+          break;
         case 'file.merge':
           await this.openMergeEditor(message.payload.path, message.payload.group);
           break;
@@ -381,6 +384,22 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     }
   }
 
+  private async applyHunk(filePath: string, group: ChangeGroupId, hunkIndex: number): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    this.setBusy(true, group === 'staged' ? 'Unstaging hunk…' : 'Staging hunk…');
+    try {
+      const changed = await this.deps.changes.applyHunk(repoId, filePath, group, hunkIndex);
+      if (!changed) return;
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
   private async markResolved(filePath: string, group: ChangeGroupId): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
@@ -521,7 +540,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
           <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>
           <button id="open-diff" class="secondary" type="button" disabled>Open Diff</button>
         </div>
-        <pre id="diff-preview" class="diff-preview"></pre>
+        <div id="diff-preview" class="diff-preview"></div>
       </section>
     </main>
     <div class="commit-box">

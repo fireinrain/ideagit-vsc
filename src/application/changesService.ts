@@ -6,6 +6,7 @@ import { operationLabel } from '../domain/operation/operationState';
 import { isPathInside } from '../common/pathSafety';
 import type { RepositoryRegistry } from './repositoryRegistry';
 import { mapHead } from './refreshCoordinator';
+import { buildPatchWithHunks, splitUnifiedDiff } from '../git/parsers/unifiedDiff';
 import type { RevisionSource } from '../git/gitRepository';
 
 export interface ChangesSnapshot {
@@ -169,6 +170,42 @@ export class ChangesService {
     const item = findItem(snapshot.groups, filePath, group);
     if (!item) throw new Error('File is not a staged change.');
     await entry.git.unstage([item.path]);
+    return true;
+  }
+
+  /**
+   * Stages or unstages one hunk of a tracked file. The patch is regenerated
+   * and re-parsed on the host; the hunk index must still exist.
+   */
+  async applyHunk(
+    repoId: RepositoryId,
+    filePath: string,
+    group: ChangeGroupId,
+    hunkIndex: number,
+  ): Promise<boolean> {
+    const entry = this.registry.get(repoId);
+    if (!entry) return false;
+    if (group !== 'staged' && group !== 'unstaged') {
+      throw new Error('Hunk staging is only available for tracked staged or unstaged files.');
+    }
+    const snapshot = await this.getChanges(repoId);
+    if (!snapshot) return false;
+    const item = findItem(snapshot.groups, filePath, group);
+    if (!item) throw new Error('File is not part of the selected change group.');
+
+    const patch =
+      group === 'staged'
+        ? await entry.git.diffIndexToHead(diffPaths(item))
+        : await entry.git.diffWorkingTree(diffPaths(item));
+    const files = splitUnifiedDiff(patch);
+    if (files.length !== 1) throw new Error('Expected a single-file diff for hunk staging.');
+    const file = files[0] as import('../git/parsers/unifiedDiff').FileDiff;
+    if (!file.hunks.some((hunk) => hunk.index === hunkIndex)) {
+      throw new Error('Hunk no longer exists. Refresh and try again.');
+    }
+    const selected = buildPatchWithHunks(file, [hunkIndex]);
+    if (!selected) throw new Error('Could not rebuild the selected hunk.');
+    await entry.git.applyToIndex(selected, group === 'staged');
     return true;
   }
 

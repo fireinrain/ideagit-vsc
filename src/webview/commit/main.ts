@@ -26,7 +26,7 @@ const operationLabel = required('operation-label');
 const refreshButton = required<HTMLButtonElement>('refresh');
 const changesContainer = required('changes');
 const diffTitle = required('diff-title');
-const diffPreview = required<HTMLPreElement>('diff-preview');
+const diffPreview = required<HTMLDivElement>('diff-preview');
 const openDiffButton = required<HTMLButtonElement>('open-diff');
 const commitMessage = required<HTMLTextAreaElement>('commit-message');
 const commitButton = required<HTMLButtonElement>('commit-button');
@@ -318,10 +318,85 @@ function renderDiff(payload: Extract<CommitHostToWebview, { type: 'diff.preview'
   state.selected = { path: payload.path, group: payload.group };
   renderGroups();
   diffTitle.textContent = payload.path;
-  if (payload.binary) diffPreview.textContent = 'Binary file: text preview is not available.';
-  else if (!payload.patch) diffPreview.textContent = 'No textual changes for this file.';
-  else diffPreview.textContent = payload.patch + (payload.truncated ? '\n\n… diff truncated …' : '');
+  diffPreview.replaceChildren();
   openDiffButton.disabled = false;
+
+  if (payload.binary) {
+    appendPlain('Binary file: text preview is not available.');
+    return;
+  }
+  if (!payload.patch) {
+    appendPlain('No textual changes for this file.');
+    return;
+  }
+
+  const canApplyHunks = payload.group === 'staged' || payload.group === 'unstaged';
+  const header = document.createElement('pre');
+  header.className = 'diff-header-lines';
+  diffPreview.append(header);
+
+  let hunkBody: HTMLElement | undefined;
+  let hunkIndex = -1;
+  for (const line of payload.patch.split('\n')) {
+    if (line.startsWith('@@')) {
+      hunkIndex += 1;
+      const block = document.createElement('div');
+      block.className = 'hunk';
+
+      const title = document.createElement('div');
+      title.className = 'hunk-header';
+      const label = document.createElement('span');
+      label.className = 'hunk-title';
+      label.textContent = line;
+      title.append(label);
+
+      if (canApplyHunks) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'hunk-action';
+        button.textContent = payload.group === 'staged' ? 'Unstage hunk' : 'Stage hunk';
+        button.title =
+          payload.group === 'staged'
+            ? 'Remove this hunk from the index'
+            : 'Add this hunk to the index';
+        button.addEventListener('click', () => {
+          vscode.postMessage({
+            v: PROTOCOL_VERSION,
+            requestId: nextId(),
+            type: 'hunk.apply',
+            repoId: state.selectedRepoId,
+            payload: { path: payload.path, group: payload.group, hunkIndex },
+          });
+        });
+        title.append(button);
+      }
+
+      block.append(title);
+      hunkBody = document.createElement('div');
+      hunkBody.className = 'hunk-body';
+      block.append(hunkBody);
+      diffPreview.append(block);
+      continue;
+    }
+
+    if (!hunkBody) {
+      header.textContent += `${line}\n`;
+      continue;
+    }
+    const lineElement = document.createElement('span');
+    lineElement.className = line.startsWith('+') ? 'line-add' : line.startsWith('-') ? 'line-del' : 'line-ctx';
+    lineElement.textContent = `${line}\n`;
+    hunkBody.append(lineElement);
+  }
+
+  if (payload.truncated) appendPlain('… diff truncated …');
+}
+
+function appendPlain(text: string): void {
+  const note = document.createElement('div');
+  note.className = 'diff-note';
+  note.textContent = text;
+  diffPreview.append(note);
 }
 
 function setStatus(text: string, kind?: 'error'): void {

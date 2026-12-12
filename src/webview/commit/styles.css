@@ -292,11 +292,72 @@ button:disabled {
   margin: 0;
   padding: 4px 10px;
   overflow: auto;
+  white-space: normal;
+}
+
+.diff-header-lines {
+  margin: 0;
+  opacity: 0.7;
+  white-space: pre;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+.hunk {
+  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.18));
+}
+
+.hunk-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 8px;
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.08));
+}
+
+.hunk-title {
+  flex: 1;
+  font-family: var(--vscode-editor-font-family);
+  color: var(--vscode-descriptionForeground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hunk-action {
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 15px;
+}
+
+.hunk-body {
+  display: block;
+}
+
+.hunk-body span {
+  display: block;
+  white-space: pre;
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
   line-height: 1.4;
-  white-space: pre;
-  tab-size: 4;
+}
+
+.line-add {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #16a34a);
+}
+
+.line-del {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #ef4444);
+}
+
+.line-ctx {
+  opacity: 0.8;
+}
+
+.diff-note {
+  padding: 4px 0;
+  opacity: 0.7;
+  font-style: italic;
 }
 
 .status {

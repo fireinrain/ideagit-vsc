@@ -591,6 +591,23 @@ export class GitRepository {
   }
 
   /**
+   * Applies a patch to the index only. Used for hunk-level staging (forward)
+   * and unstaging (reverse).
+   */
+  async applyToIndex(patch: string, reverse = false): Promise<void> {
+    if (!patch.trim()) throw new Error('Empty patch');
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      const args = ['apply', '--cached', '--whitespace=nowarn'];
+      if (reverse) args.push('--reverse');
+      args.push('-');
+      const result = await this.runner.run({ args, cwd: this.rootPath, stdin: patch });
+      if (result.exitCode !== 0) {
+        throw new GitCommandError(classifyGitFailure(result.exitCode, result.stderr.toString('utf8')));
+      }
+    });
+  }
+
+  /**
    * Discards changes for exactly the given paths.
    * - worktree: restore working tree from the index;
    * - staged: restore index AND working tree from HEAD;

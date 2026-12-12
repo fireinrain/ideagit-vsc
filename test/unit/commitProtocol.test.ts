@@ -18,8 +18,7 @@ describe('parseCommitWebviewMessage', () => {
     ).toMatchObject({ type: 'file.select', payload: { path: 'src/a.ts', group: 'staged' } });
   });
 
-  it('accepts stage/unstage/merge/resolve requests', () => {
-    expect(
+  it('accepts stage/unstage/merge/resolve requests', () => {    expect(
       parseCommitWebviewMessage({ ...base, type: 'file.stage', payload: { path: 'src/a.ts', group: 'unstaged' } }),
     ).toMatchObject({ type: 'file.stage', payload: { path: 'src/a.ts', group: 'unstaged' } });
     expect(
@@ -34,6 +33,32 @@ describe('parseCommitWebviewMessage', () => {
     expect(
       parseCommitWebviewMessage({ ...base, type: 'file.resolve', payload: { path: 'src/a.ts', group: 'conflicted' } }),
     ).toMatchObject({ type: 'file.resolve', payload: { path: 'src/a.ts', group: 'conflicted' } });
+  });
+
+  it('validates hunk.apply indices', () => {
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'hunk.apply',
+        payload: { path: 'src/a.ts', group: 'unstaged', hunkIndex: 1 },
+      }),
+    ).toMatchObject({ payload: { hunkIndex: 1 } });
+    for (const hunkIndex of [-1, 1.5, '0', 200_000]) {
+      expect(
+        parseCommitWebviewMessage({
+          ...base,
+          type: 'hunk.apply',
+          payload: { path: 'src/a.ts', group: 'unstaged', hunkIndex },
+        }),
+      ).toBeUndefined();
+    }
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'hunk.apply',
+        payload: { path: 'src/a.ts', group: 'ignored', hunkIndex: 0 },
+      }),
+    ).toBeUndefined();
   });
 
   it('accepts non-empty commit messages and rejects empty or NUL ones', () => {

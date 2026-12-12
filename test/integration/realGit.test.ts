@@ -13,6 +13,7 @@ import { parseLog, LOG_FORMAT } from '../../src/git/parsers/log';
 import { parseForEachRef, FOR_EACH_REF_FORMAT } from '../../src/git/parsers/forEachRef';
 import { classifyGitFailure } from '../../src/git/gitError';
 import { EMPTY_TREE_HASH } from '../../src/domain/commit/emptyTree';
+import { buildPatchWithHunks, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
 
 const fixtures: GitFixture[] = [];
 const extraDirs: string[] = [];
@@ -914,6 +915,35 @@ describe('GitRepository (CLI port)', () => {
     repo.write('new.txt', 'new\n');
     await git.discardPaths(['new.txt'], 'untracked');
     expect(existsSync(path.join(repo.dir, 'new.txt'))).toBe(false);
+  });
+
+  it('stages and unstages a single hunk', async () => {
+    const repo = fixture();
+    const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
+    repo.write('file.txt', lines.join('\n') + '\n');
+    repo.commit('base');
+    lines[1] = 'line 2 changed';
+    lines[17] = 'line 18 changed';
+    repo.write('file.txt', lines.join('\n') + '\n');
+
+    const git = await cliRepository(repo);
+    const patch = await git.diffWorkingTree(['file.txt']);
+    const file = splitUnifiedDiff(patch)[0]!;
+    expect(file.hunks).toHaveLength(2);
+
+    // Stage only the second hunk.
+    await git.applyToIndex(buildPatchWithHunks(file, [1]));
+    const staged = await git.diffIndexToHead(['file.txt']);
+    expect(staged).toContain('line 18 changed');
+    expect(staged).not.toContain('line 2 changed');
+    const remaining = await git.diffWorkingTree(['file.txt']);
+    expect(remaining).toContain('line 2 changed');
+    expect(remaining).not.toContain('line 18 changed');
+
+    // Unstage that same hunk by applying the index patch in reverse.
+    const stagedFile = splitUnifiedDiff(staged)[0]!;
+    await git.applyToIndex(buildPatchWithHunks(stagedFile, [0]), true);
+    expect(await git.diffIndexToHead(['file.txt'])).toBe('');
   });
 });
 

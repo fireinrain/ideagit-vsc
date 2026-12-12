@@ -34,7 +34,7 @@
 [x] File-level Stage / Unstage with status preflight
 [x] Commit message and index-only Commit (failure keeps message and index)
 [x] Discard file changes (worktree/staged/untracked with confirmation; conflicts excluded)
-[~] No hunk/line-level staging
+[~] Hunk-level staging in the Commit view (line-level selection not supported)
 [x] Amend (explicit history-rewrite warning; message pre-filled from HEAD)
 [~] No sign-off, GPG/SSH signing toggle or author override
 [~] No commit message history or commit.template support
