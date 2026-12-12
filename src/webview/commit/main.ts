@@ -10,6 +10,7 @@ const vscode = acquireVsCodeApi();
 
 interface State {
   selectedRepoId?: string;
+  selectedChangelistId?: string;
   items: Record<ChangeGroupId, CommitFileItem[]>;
   selected?: { path: string; group: ChangeGroupId };
   collapsed: Set<ChangeGroupId>;
@@ -21,6 +22,7 @@ const state: State = {
 };
 
 const repoSelect = required<HTMLSelectElement>('repo-select');
+const changelistSelect = required<HTMLSelectElement>('changelist-select');
 const headLabel = required('head-label');
 const operationLabel = required('operation-label');
 const refreshButton = required<HTMLButtonElement>('refresh');
@@ -102,7 +104,7 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
   const message = event.data;
   switch (message.type) {
     case 'init':
-      renderInit(message.payload.repos, message.payload.selectedRepoId);
+      renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.changelists);
       initLayout(message.payload.layout);
       break;
     case 'changes':
@@ -146,6 +148,12 @@ repoSelect.addEventListener('change', () => {
     type: 'repo.select',
     payload: { repoId: repoSelect.value },
   });
+});
+
+changelistSelect.addEventListener('change', () => {
+  state.selectedChangelistId = changelistSelect.value || undefined;
+  renderGroups();
+  updateCommitButton();
 });
 
 refreshButton.addEventListener('click', () => {
@@ -203,12 +211,13 @@ function postCommit(push: boolean): void {
   if (commitButton.disabled) return;
   committing = true;
   updateCommitButton();
-  const payload: { message: string; amend?: boolean; signoff?: boolean; push?: boolean } = {
+  const payload: { message: string; amend?: boolean; signoff?: boolean; push?: boolean; changelistId?: string } = {
     message: commitMessage.value,
   };
   if (amendCheckbox.checked) payload.amend = true;
   if (signoffCheckbox.checked) payload.signoff = true;
   if (push) payload.push = true;
+  if (state.selectedChangelistId) payload.changelistId = state.selectedChangelistId;
   vscode.postMessage({
     v: PROTOCOL_VERSION,
     requestId: nextId(),
@@ -225,7 +234,11 @@ const GROUPS: { id: ChangeGroupId; title: string; icon: string }[] = [
   { id: 'untracked', title: 'Untracked Files', icon: 'changes' },
 ];
 
-function renderInit(repos: { repoId: string; label: string }[], selectedRepoId: string | undefined): void {
+function renderInit(
+  repos: { repoId: string; label: string }[],
+  selectedRepoId: string | undefined,
+  changelists: { id: string; name: string; isDefault: boolean }[] | undefined,
+): void {
   if (selectedRepoId) state.selectedRepoId = selectedRepoId;
   repoSelect.replaceChildren();
   for (const repo of repos) {
@@ -235,6 +248,28 @@ function renderInit(repos: { repoId: string; label: string }[], selectedRepoId: 
     if (repo.repoId === state.selectedRepoId) option.selected = true;
     repoSelect.append(option);
   }
+
+  const previous = changelistSelect.value;
+  changelistSelect.replaceChildren();
+  const all = document.createElement('option');
+  all.value = '';
+  all.textContent = 'All changelists';
+  changelistSelect.append(all);
+  for (const list of changelists ?? []) {
+    const option = document.createElement('option');
+    option.value = list.id;
+    option.textContent = list.name;
+    changelistSelect.append(option);
+  }
+  const stillExists = [...changelistSelect.options].some((option) => option.value === previous);
+  changelistSelect.value = stillExists ? previous : '';
+  state.selectedChangelistId = changelistSelect.value || undefined;
+}
+
+function visibleItems(items: CommitFileItem[]): CommitFileItem[] {
+  return state.selectedChangelistId
+    ? items.filter((item) => item.changelistId === state.selectedChangelistId)
+    : items;
 }
 
 function renderChanges(payload: Extract<CommitHostToWebview, { type: 'changes' }>['payload']): void {
@@ -247,7 +282,7 @@ function renderChanges(payload: Extract<CommitHostToWebview, { type: 'changes' }
   headLabel.textContent = payload.headLabel;
   operationLabel.textContent = payload.operationLabel;
   operationLabel.hidden = payload.operationLabel.length === 0;
-  stagedCount = payload.staged.length;
+  stagedCount = visibleItems(payload.staged).length;
   updateCommitButton();
   renderGroups();
 }
@@ -256,7 +291,7 @@ function renderGroups(): void {
   changesContainer.replaceChildren();
   let total = 0;
   for (const group of GROUPS) {
-    const items = state.items[group.id];
+    const items = visibleItems(state.items[group.id]);
     total += items.length;
     if (items.length === 0) continue;
 

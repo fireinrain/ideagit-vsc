@@ -21,6 +21,8 @@ import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
 import type { CommitChecksService } from '../application/commitCheckRegistry';
 import type { LayoutStore } from '../persistence/layoutStore';
+import type { ChangelistService } from '../application/changelistService';
+import { listIdForPath, stagedPathsOutsideChangelist, type RepositoryChangelists } from '../domain/changelist/changelistState';
 
 export interface CommitViewDeps {
   registry: RepositoryRegistry;
@@ -28,6 +30,7 @@ export interface CommitViewDeps {
   refresh: RefreshCoordinator;
   commitChecks: CommitChecksService;
   layout: LayoutStore;
+  changelists: ChangelistService;
   logger: Logger;
 }
 
@@ -57,6 +60,10 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     this.disposables.push(
       this.deps.refresh.onDidSnapshot((snapshot) => void this.onSnapshot(snapshot)),
       this.deps.registry.onDidChange(() => void this.sendInit()),
+      this.deps.changelists.onDidChange(() => {
+        void this.sendInit();
+        void this.sendChanges();
+      }),
     );
   }
 
@@ -170,6 +177,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
             amend: message.payload.amend === true,
             signoff: message.payload.signoff === true,
             push: message.payload.push === true,
+            ...(message.payload.changelistId ? { changelistId: message.payload.changelistId } : {}),
           });
           break;
         case 'amend.prepare':
@@ -218,7 +226,15 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
       };
     });
     const payload: HostPayload<'init'> = { repos };
-    if (this.selectedRepoId) payload.selectedRepoId = this.selectedRepoId;
+    if (this.selectedRepoId) {
+      payload.selectedRepoId = this.selectedRepoId;
+      const state = this.deps.changelists.get(this.selectedRepoId);
+      payload.changelists = state.lists.map((list) => ({
+        id: list.id,
+        name: list.name,
+        isDefault: list.isDefault,
+      }));
+    }
     const layout = this.deps.layout.get('commit');
     if (layout) payload.layout = layout;
     this.send('init', payload, this.selectedRepoId);
@@ -235,13 +251,14 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     try {
       const snapshot = await this.deps.changes.getChanges(repoId);
       if (!snapshot) return;
+      const changelistState = this.deps.changelists.get(repoId);
       const payload: HostPayload<'changes'> = {
         headLabel: snapshot.headLabel,
         operationLabel: snapshot.operationLabel,
-        staged: toItems(snapshot.groups.staged),
-        unstaged: toItems(snapshot.groups.unstaged),
-        untracked: toItems(snapshot.groups.untracked),
-        conflicted: toItems(snapshot.groups.conflicted),
+        staged: toItems(snapshot.groups.staged, changelistState),
+        unstaged: toItems(snapshot.groups.unstaged, changelistState),
+        untracked: toItems(snapshot.groups.untracked, changelistState),
+        conflicted: toItems(snapshot.groups.conflicted, changelistState),
       };
       this.send('changes', payload, repoId);
 
@@ -309,7 +326,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
 
   private async commit(
     message: string,
-    options: { amend: boolean; signoff: boolean; push: boolean },
+    options: { amend: boolean; signoff: boolean; push: boolean; changelistId?: string },
   ): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
@@ -329,6 +346,27 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     try {
       const snapshot = await this.deps.changes.getChanges(repoId);
       if (!snapshot) return;
+
+      // Changelist scope is enforced here, on the real index: if staged files
+      // outside the selected changelist exist, the commit is blocked instead of
+      // pretending only the selected changelist is committed.
+      if (options.changelistId) {
+        const changelistState = this.deps.changelists.get(repoId);
+        const list = changelistState.lists.find((entry) => entry.id === options.changelistId);
+        const outside = stagedPathsOutsideChangelist(
+          changelistState,
+          snapshot.groups.staged.map((item) => item.path),
+          options.changelistId,
+        );
+        if (outside.length > 0) {
+          const preview = outside.slice(0, 5).join(', ') + (outside.length > 5 ? ', …' : '');
+          const reason = `${outside.length} staged file(s) are outside '${list?.name ?? options.changelistId}': ${preview}. Unstage them first or choose All changelists.`;
+          this.send('commit.result', { success: false, error: reason }, repoId);
+          void vscode.window.showErrorMessage(reason);
+          return;
+        }
+      }
+
       const checks = await this.deps.commitChecks.run({
         repoId,
         message,
@@ -578,9 +616,13 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   }
 }
 
-function toItems(items: readonly GroupedChange[]): CommitFileItem[] {
+function toItems(items: readonly GroupedChange[], state: RepositoryChangelists): CommitFileItem[] {
   return items.map((item) => {
-    const entry: CommitFileItem = { path: item.path, status: item.status };
+    const entry: CommitFileItem = {
+      path: item.path,
+      status: item.status,
+      changelistId: listIdForPath(state, item.path),
+    };
     if (item.originalPath) entry.originalPath = item.originalPath;
     return entry;
   });
@@ -612,6 +654,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
   <div class="app" id="app">
     <header class="toolbar">
       <select id="repo-select" aria-label="Repository"></select>
+      <select id="changelist-select" aria-label="Changelist filter"><option value="">All changelists</option></select>
       <span id="head-label" class="branch-chip"></span>
       <span id="operation-label" class="operation-chip" hidden></span>
       <span class="spacer"></span>

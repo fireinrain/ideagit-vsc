@@ -68,6 +68,7 @@
 [x] Stash list / create / apply / pop / drop
 [x] Worktree list / create / open in new window / remove (dirty check, no force)
 [~] Changelist metadata and file grouping (create/rename/delete/active/move persisted in workspaceState; no cross-window sync)
+[x] Changelist-scoped commit guard (blocks staged files outside the selected changelist; no temporary index)
 [~] Shelf (patch store in globalStorageUri; apply keeps the shelf; no 3-way apply, no unshelve-to-changelist)
 [ ] Multi-window metadata consistency
 [ ] Worktree prune / lock / unlock

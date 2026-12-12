@@ -37,7 +37,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   - discard a file's changes (worktree, staged, or untracked deletion) after a
     clear confirmation; conflicts are never discarded;
   - commit message + Commit (index only; hook/signing failures keep the message
-    and the index);
+    and the index); an optional changelist scope blocks commits when staged
+    files outside the selected changelist exist (no temporary index);
   - amend the last commit (with an explicit history-rewrite warning);
   - sign-off and "Commit and Push";
   - commit checks run before committing (built-in index check; other extensions

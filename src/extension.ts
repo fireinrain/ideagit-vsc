@@ -136,7 +136,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const remoteService = new RemoteService(registry, refreshCoordinator, logger);
   const operationService = new OperationService(registry, refreshCoordinator, logger);
   const commitView = new CommitViewProvider(
-    { registry, changes: changesService, refresh: refreshCoordinator, commitChecks, layout: layoutStore, logger },
+    {
+      registry,
+      changes: changesService,
+      refresh: refreshCoordinator,
+      commitChecks,
+      layout: layoutStore,
+      changelists: changelistService,
+      logger,
+    },
     context.extensionUri,
   );
 

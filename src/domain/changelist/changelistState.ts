@@ -139,6 +139,18 @@ export function migrateRenamedPaths(
   return changed ? { ...state, assignments } : state;
 }
 
+/**
+ * Staged paths that belong to another changelist than the requested one.
+ * Used to block a commit that would include files the user did not select.
+ */
+export function stagedPathsOutsideChangelist(
+  state: RepositoryChangelists,
+  stagedPaths: readonly string[],
+  changelistId: string,
+): string[] {
+  return stagedPaths.filter((path) => listIdForPath(state, path) !== changelistId);
+}
+
 function normalizeName(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('Changelist name is required.');

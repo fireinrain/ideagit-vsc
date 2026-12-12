@@ -105,6 +105,23 @@ describe('parseCommitWebviewMessage', () => {
     });
   });
 
+  it('carries a changelist scope id when present', () => {
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'commit.execute',
+        payload: { message: 'x', changelistId: 'cl-1' },
+      }),
+    ).toMatchObject({ payload: { message: 'x', changelistId: 'cl-1' } });
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'commit.execute',
+        payload: { message: 'x', changelistId: 'a\0b' },
+      }),
+    ).toEqual(expect.objectContaining({ payload: { message: 'x' } }));
+  });
+
   it('rejects unknown groups and paths with NUL', () => {
     expect(
       parseCommitWebviewMessage({ ...base, type: 'file.select', payload: { path: 'src/a.ts', group: 'index' } }),

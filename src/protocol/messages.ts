@@ -229,6 +229,8 @@ export interface CommitFileItem {
   path: string;
   originalPath?: string;
   status: string;
+  /** Changelist metadata assignment (default list included). */
+  changelistId?: string;
 }
 
 export type CommitWebviewToHost =
@@ -243,13 +245,13 @@ export type CommitWebviewToHost =
   | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
   | Envelope<'file.takeSide', { path: string; group: ChangeGroupId; side: 'ours' | 'theirs' | 'ask' }>
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
-  | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean }>
+  | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean; changelistId?: string }>
   | Envelope<'amend.prepare', Record<string, never>>
   | Envelope<'layout.save', { panes: Record<string, number> }>
   | Envelope<'refresh', Record<string, never>>;
 
 export type CommitHostToWebview =
-  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; layout?: Record<string, number> }>
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; layout?: Record<string, number>; changelists?: { id: string; name: string; isDefault: boolean }[] }>
   | Envelope<'changes', {
       headLabel: string;
       operationLabel: string;
@@ -326,6 +328,7 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       const amend = payload['amend'] === true;
       const signoff = payload['signoff'] === true;
       const push = payload['push'] === true;
+      const changelistId = readString(payload['changelistId'], 100);
       return {
         ...base,
         type,
@@ -334,6 +337,7 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
           ...(amend ? { amend: true } : {}),
           ...(signoff ? { signoff: true } : {}),
           ...(push ? { push: true } : {}),
+          ...(changelistId ? { changelistId } : {}),
         },
       };
     }

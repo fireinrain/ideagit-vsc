@@ -9,6 +9,7 @@ import {
   migrateRenamedPaths,
   renameChangelist,
   setActiveChangelist,
+  stagedPathsOutsideChangelist,
 } from '../../src/domain/changelist/changelistState';
 
 const NOW = 1_700_000_000_000;
@@ -58,8 +59,7 @@ describe('changelist state', () => {
     expect(state.assignments['new.ts']).toBeUndefined();
   });
 
-  it('moves files to the default list when a changelist is deleted', () => {
-    let state = createChangelist(emptyChangelists(NOW), 'Feature', 'cl-1', NOW);
+  it('moves files to the default list when a changelist is deleted', () => {    let state = createChangelist(emptyChangelists(NOW), 'Feature', 'cl-1', NOW);
     state = assignPath(state, 'a.ts', 'cl-1');
     state = setActiveChangelist(state, 'cl-1');
     state = deleteChangelist(state, 'cl-1', NOW);
@@ -67,5 +67,13 @@ describe('changelist state', () => {
     expect(state.activeId).toBe(DEFAULT_CHANGELIST_ID);
     expect(listIdForPath(state, 'a.ts')).toBe(DEFAULT_CHANGELIST_ID);
     expect(() => deleteChangelist(state, DEFAULT_CHANGELIST_ID, NOW)).toThrow(/cannot be deleted/);
+  });
+
+  it('finds staged paths outside the selected changelist', () => {
+    let state = createChangelist(emptyChangelists(NOW), 'Feature', 'cl-1', NOW);
+    state = assignPath(state, 'a.ts', 'cl-1');
+    expect(stagedPathsOutsideChangelist(state, ['a.ts', 'b.ts'], 'cl-1')).toEqual(['b.ts']);
+    expect(stagedPathsOutsideChangelist(state, ['a.ts'], DEFAULT_CHANGELIST_ID)).toEqual(['a.ts']);
+    expect(stagedPathsOutsideChangelist(state, ['b.ts'], DEFAULT_CHANGELIST_ID)).toEqual([]);
   });
 });
