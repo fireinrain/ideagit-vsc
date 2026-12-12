@@ -3,6 +3,7 @@ import { PROTOCOL_VERSION } from '../../protocol/messages';
 import type { CommitFileItem, CommitHostToWebview } from '../../protocol/messages';
 import type { ChangeGroupId } from '../../domain/status/changeGroups';
 import { icon, initIcons } from '../shared/icons';
+import { readCssPx } from '../shared/layout';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
@@ -291,7 +292,7 @@ type ChangeRow =
   | { type: 'group'; group: ChangeGroupId; title: string; icon: string; count: number; collapsed: boolean }
   | { type: 'file'; group: ChangeGroupId; item: CommitFileItem };
 
-const ROW_HEIGHT = 22;
+const ROW_HEIGHT = readCssPx('--change-row-height', 26);
 const ROW_BUFFER = 6;
 let rows: ChangeRow[] = [];
 let renderedStart = -1;

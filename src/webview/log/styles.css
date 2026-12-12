@@ -7,7 +7,7 @@
   --lane-5: #0891b2;
   --lane-6: #ea580c;
   --lane-7: #db2777;
-  --row-height: 24px;
+  --row-height: 28px;
   --graph-width: 64px;
 }
 
@@ -331,6 +331,7 @@ button:disabled {
   gap: 6px;
   align-items: center;
   height: var(--row-height);
+  overflow: hidden;
   padding: 0 8px 0 0;
   cursor: pointer;
   outline: none;
@@ -379,7 +380,7 @@ button:disabled {
   gap: 4px;
   white-space: nowrap;
   overflow: hidden;
-  line-height: 13px;
+  line-height: 15px;
 }
 
 .commit-subject-text {
@@ -390,7 +391,7 @@ button:disabled {
 .commit-sub {
   font-size: 10px;
   opacity: 0.6;
-  line-height: 11px;
+  line-height: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
