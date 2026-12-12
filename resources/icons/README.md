@@ -11,6 +11,7 @@ All UI icons come from the IntelliJ Platform icon catalog:
 | File | Original icon |
 |---|---|
 | `git` | `ToolboxPlatformFileTypeImagesAssetsIcons/file-types/git` |
+| `gitActivity` | `git` padded to a 24×24 canvas for Activity Bar / panel containers |
 | `refresh` | `AllIcons/expui/general/refresh` |
 | `branch` | `AllIcons/vcs/branch` |
 | `tag` | `AllIcons/expui/nodes/tag` |

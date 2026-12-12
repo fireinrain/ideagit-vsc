@@ -31,14 +31,14 @@
         {
           "id": "ideagit",
           "title": "IdeaGit",
-          "icon": "resources/icons/git.svg"
+          "icon": "resources/icons/gitActivity.svg"
         }
       ],
       "panel": [
         {
           "id": "ideagitPanel",
           "title": "IdeaGit",
-          "icon": "resources/icons/git.svg"
+          "icon": "resources/icons/gitActivity.svg"
         }
       ]
     },
@@ -86,18 +86,29 @@
       {
         "command": "ideagit.openLog",
         "title": "Open Git Log",
-        "category": "IdeaGit"
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/history.svg",
+          "dark": "resources/icons/history_dark.svg"
+        }
       },
       {
         "command": "ideagit.refreshRepository",
         "title": "Refresh Repository",
         "category": "IdeaGit",
-        "icon": "$(refresh)"
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
       },
       {
         "command": "ideagit.openCommit",
         "title": "Open Commit Workbench",
-        "category": "IdeaGit"
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/commit.svg",
+          "dark": "resources/icons/commit_dark.svg"
+        }
       },
       {
         "command": "ideagit.fetch",
