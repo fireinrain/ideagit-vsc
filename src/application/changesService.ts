@@ -210,6 +210,34 @@ export class ChangesService {
   }
 
   /**
+   * Resolves a conflicted file by taking one index side and staging it.
+   * Verifies that the side exists and that unmerged entries are gone after.
+   */
+  async takeConflictSide(
+    repoId: RepositoryId,
+    filePath: string,
+    side: 'ours' | 'theirs',
+  ): Promise<boolean> {
+    const entry = this.registry.get(repoId);
+    if (!entry) return false;
+    const snapshot = await this.getChanges(repoId);
+    if (!snapshot) return false;
+    const item = snapshot.groups.conflicted.find(
+      (change) => change.path === filePath || change.originalPath === filePath,
+    );
+    if (!item) throw new Error('File is not a conflicted change.');
+    const stages = await entry.git.unmergedEntries(item.path);
+    const required = side === 'ours' ? 2 : 3;
+    if (!stages.some((stage) => stage.stage === required)) {
+      throw new Error(`Stage ${required} does not exist for this file.`);
+    }
+    await entry.git.resolveConflictSide(item.path, side);
+    const remaining = await entry.git.unmergedEntries(item.path);
+    if (remaining.length > 0) throw new Error('Git still reports unmerged entries for this file.');
+    return true;
+  }
+
+  /**
    * Discards changes for one file. Conflicts are refused: they must be
    * resolved or aborted, never silently discarded.
    */

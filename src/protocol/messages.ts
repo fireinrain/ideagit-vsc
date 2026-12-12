@@ -241,6 +241,7 @@ export type CommitWebviewToHost =
   | Envelope<'file.discard', { path: string; group: ChangeGroupId }>
   | Envelope<'file.merge', { path: string; group: ChangeGroupId }>
   | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.takeSide', { path: string; group: ChangeGroupId; side: 'ours' | 'theirs' | 'ask' }>
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
   | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean }>
   | Envelope<'amend.prepare', Record<string, never>>
@@ -305,6 +306,14 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       const group = payload['group'];
       if (!path || !isChangeGroupId(group)) return undefined;
       return { ...base, type, payload: { path, group } };
+    }
+    case 'file.takeSide': {
+      const path = readPath(payload['path']);
+      const group = payload['group'];
+      const side = payload['side'];
+      if (!path || !isChangeGroupId(group)) return undefined;
+      if (side !== 'ours' && side !== 'theirs' && side !== 'ask') return undefined;
+      return { ...base, type, payload: { path, group, side } };
     }
     case 'layout.save': {
       const panes = sanitizeLayout(payload['panes']);

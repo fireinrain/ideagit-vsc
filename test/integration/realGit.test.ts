@@ -584,6 +584,20 @@ describe('GitRepository (CLI port)', () => {
     expect((await git.showRevisionFile('THEIRS', 'conflict.txt')).toString('utf8')).toBe('feature\n');
   });
 
+  it('resolves a conflict by taking one side', async () => {
+    const first = await setupMergeConflict();
+    await first.git.resolveConflictSide('conflict.txt', 'ours');
+    expect(readFileSync(path.join(first.repo.dir, 'conflict.txt'), 'utf8')).toBe('main\n');
+    expect(await first.git.unmergedEntries('conflict.txt')).toHaveLength(0);
+    first.repo.git('merge', '--abort');
+
+    const second = await setupMergeConflict();
+    await second.git.resolveConflictSide('conflict.txt', 'theirs');
+    expect(readFileSync(path.join(second.repo.dir, 'conflict.txt'), 'utf8')).toBe('feature\n');
+    expect(await second.git.unmergedEntries('conflict.txt')).toHaveLength(0);
+    second.repo.git('merge', '--abort');
+  });
+
   it('skips the current rebase step', async () => {    const repo = fixture();
     repo.write('conflict.txt', 'base\n');
     repo.commit('base');

@@ -278,23 +278,22 @@ const MENU_ITEMS: MenuItem[] = [
   { label: 'Interactive Rebase from Here…', action: 'interactiveRebase' },
 ];
 
-function openCommitMenu(hash: string, x: number, y: number): void {
+interface MenuEntry {
+  label: string;
+  run: () => void;
+}
+
+function openMenu(entries: MenuEntry[], x: number, y: number): void {
   commitMenu.replaceChildren();
-  for (const item of MENU_ITEMS) {
+  for (const entry of entries) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'context-menu-item';
     button.setAttribute('role', 'menuitem');
-    button.textContent = item.label;
+    button.textContent = entry.label;
     button.addEventListener('click', () => {
       closeCommitMenu();
-      vscode.postMessage({
-        v: PROTOCOL_VERSION,
-        requestId: nextId(),
-        type: 'commit.action',
-        repoId: state.selectedRepoId,
-        payload: { hash, action: item.action },
-      });
+      entry.run();
     });
     commitMenu.append(button);
   }
@@ -302,6 +301,25 @@ function openCommitMenu(hash: string, x: number, y: number): void {
   const rect = commitMenu.getBoundingClientRect();
   commitMenu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 4))}px`;
   commitMenu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 4))}px`;
+}
+
+function openCommitMenu(hash: string, x: number, y: number): void {
+  openMenu(
+    MENU_ITEMS.map((item) => ({
+      label: item.label,
+      run: () => {
+        vscode.postMessage({
+          v: PROTOCOL_VERSION,
+          requestId: nextId(),
+          type: 'commit.action',
+          repoId: state.selectedRepoId,
+          payload: { hash, action: item.action },
+        });
+      },
+    })),
+    x,
+    y,
+  );
 }
 
 function closeCommitMenu(): void {

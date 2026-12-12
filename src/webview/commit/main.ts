@@ -321,6 +321,7 @@ function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement 
   if (group === 'conflicted') {
     actions.append(
       makeAction('Merge', 'Open the VS Code merge editor', () => postChangeAction('file.merge', item.path, group)),
+      makeAction('Take…', 'Take one side of the conflict', () => postTakeSide(item.path, group)),
       makeAction('Resolve', 'Stage the resolved file', () => postChangeAction('file.resolve', item.path, group)),
     );
   } else if (group === 'staged') {
@@ -378,6 +379,16 @@ function postChangeAction(
     type,
     repoId: state.selectedRepoId,
     payload: { path, group },
+  });
+}
+
+function postTakeSide(path: string, group: ChangeGroupId): void {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'file.takeSide',
+    repoId: state.selectedRepoId,
+    payload: { path, group, side: 'ask' },
   });
 }
 

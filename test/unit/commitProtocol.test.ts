@@ -35,8 +35,7 @@ describe('parseCommitWebviewMessage', () => {
     ).toMatchObject({ type: 'file.resolve', payload: { path: 'src/a.ts', group: 'conflicted' } });
   });
 
-  it('validates hunk.apply indices', () => {
-    expect(
+  it('validates hunk.apply indices', () => {    expect(
       parseCommitWebviewMessage({
         ...base,
         type: 'hunk.apply',
@@ -57,6 +56,25 @@ describe('parseCommitWebviewMessage', () => {
         ...base,
         type: 'hunk.apply',
         payload: { path: 'src/a.ts', group: 'ignored', hunkIndex: 0 },
+      }),
+    ).toBeUndefined();
+  });
+
+  it('accepts takeSide only for known sides', () => {
+    for (const side of ['ours', 'theirs', 'ask']) {
+      expect(
+        parseCommitWebviewMessage({
+          ...base,
+          type: 'file.takeSide',
+          payload: { path: 'src/a.ts', group: 'conflicted', side },
+        }),
+      ).toMatchObject({ payload: { side } });
+    }
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'file.takeSide',
+        payload: { path: 'src/a.ts', group: 'conflicted', side: 'both' },
       }),
     ).toBeUndefined();
   });

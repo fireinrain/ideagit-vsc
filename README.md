@@ -53,9 +53,9 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
 - Continue / Abort for an in-progress merge, rebase, cherry-pick or revert:
   Continue refuses while unmerged index entries remain and re-reads state
   afterwards; Abort asks for confirmation.
-- Conflict files in the Commit view: open the native VS Code Merge Editor and
+- Conflict files in the Commit view: open the native VS Code Merge Editor,
   "Mark Resolved" (the file is staged only after Git confirms that unmerged
-  entries are gone).
+  entries are gone), or take one side (stage 2/3) with operation-aware labels.
 - Branches view (native tree): local/remote/tag groups with HEAD, remote and
   ahead/behind markers; create, checkout, rename and delete local branches,
   merge into current, rebase current onto a selected branch, and set/unset

@@ -246,6 +246,19 @@ export class GitRepository {
     return entries;
   }
 
+  /**
+   * Resolves a conflict by taking one side from the index (stage 2 = ours,
+   * stage 3 = theirs) and staging the result. Callers must explain the
+   * operation context: during a rebase "ours"/"theirs" are not what users
+   * usually expect.
+   */
+  async resolveConflictSide(filePath: string, side: 'ours' | 'theirs'): Promise<void> {
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      await this.exec(['checkout', side === 'ours' ? '--ours' : '--theirs', '--', filePath]);
+      await this.exec(['add', '--', filePath]);
+    });
+  }
+
   /** Reads a blob at a revision without interpolating `ref:path` into one argument. */
   async showFile(ref: string, filePath: string): Promise<Buffer> {
     const tree = await this.exec(['ls-tree', '-z', ref, '--', filePath]);

@@ -162,6 +162,9 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         case 'file.resolve':
           await this.markResolved(message.payload.path, message.payload.group);
           break;
+        case 'file.takeSide':
+          await this.takeConflictSide(message.payload.path, message.payload.group, message.payload.side);
+          break;
         case 'commit.execute':
           await this.commit(message.payload.message, {
             amend: message.payload.amend === true,
@@ -418,6 +421,62 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     try {
       const changed = await this.deps.changes.applyHunk(repoId, filePath, group, hunkIndex);
       if (!changed) return;
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async takeConflictSide(
+    filePath: string,
+    group: ChangeGroupId,
+    requestedSide: 'ours' | 'theirs' | 'ask',
+  ): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    if (group !== 'conflicted') {
+      this.send('error', { message: 'Only conflicted files can be resolved this way.' }, repoId);
+      return;
+    }
+
+    let side: 'ours' | 'theirs' = requestedSide === 'theirs' ? 'theirs' : 'ours';
+    if (requestedSide === 'ask') {
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: 'Take current (stage 2 / ours)', value: 'ours' as const },
+          { label: 'Take incoming (stage 3 / theirs)', value: 'theirs' as const },
+        ],
+        { placeHolder: `Resolve '${filePath}' by taking one side` },
+      );
+      if (!picked) return;
+      side = picked.value;
+    }
+
+    const entry = this.deps.registry.get(repoId);
+    const operation = entry ? await entry.git.operationState() : { kind: 'idle' as const };
+    const context =
+      operation.kind === 'rebase'
+        ? side === 'ours'
+          ? 'the branch being rebased onto'
+          : 'the commit being replayed'
+        : side === 'ours'
+          ? 'the current branch'
+          : 'the incoming branch';
+    const stage = side === 'ours' ? 2 : 3;
+    const answer = await vscode.window.showWarningMessage(
+      `Take stage ${stage} (${side}) - ${context} - for '${filePath}'? The other side and the conflict markers are discarded.`,
+      { modal: true },
+      'Take Side',
+    );
+    if (answer !== 'Take Side') return;
+
+    this.setBusy(true, 'Resolving conflict…');
+    try {
+      const resolved = await this.deps.changes.takeConflictSide(repoId, filePath, side);
+      if (!resolved) return;
       await this.deps.refresh.refresh(repoId);
       await this.sendChanges();
     } catch (error) {
