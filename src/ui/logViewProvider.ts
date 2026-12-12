@@ -23,12 +23,14 @@ import type { CommitSummary } from '../domain/commit/commit';
 import type { RepositorySnapshot } from '../domain/repository/repositorySnapshot';
 import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
+import type { LayoutStore } from '../persistence/layoutStore';
 
 export interface LogViewDeps {
   registry: RepositoryRegistry;
   refresh: RefreshCoordinator;
   logService: LogService;
   commitActions: CommitActionsService;
+  layout: LayoutStore;
   logger: Logger;
 }
 
@@ -164,6 +166,9 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         case 'refresh':
           this.refresh();
           break;
+        case 'layout.save':
+          await this.deps.layout.save('log', message.payload.panes);
+          break;
       }
     } catch (error) {
       this.deps.logger.error('Webview request failed', error);
@@ -207,6 +212,8 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     const branches = collectBranches(selectedId ? this.deps.refresh.getSnapshot(selectedId) : undefined);
     const payload: HostPayload<'init'> = { repos, branches };
     if (this.selectedRepoId) payload.selectedRepoId = this.selectedRepoId;
+    const layout = this.deps.layout.get('log');
+    if (layout) payload.layout = layout;
     this.send('init', payload, this.selectedRepoId);
   }
 
@@ -461,7 +468,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
   <title>Git Log</title>
 </head>
 <body data-icon-base="${iconBaseUri}">
-  <div class="app">
+  <div class="app" id="app">
     <header class="toolbar">
       <select id="repo-select" aria-label="Repository"></select>
       <span id="head-label" class="branch-chip"></span>
@@ -490,6 +497,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         <div id="commit-list" class="commit-list" role="listbox" aria-label="Commit list"></div>
         <div id="list-footer" class="list-footer" hidden>Loading more…</div>
       </section>
+      <div id="splitter-vertical" class="splitter splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Resize details pane"></div>
       <section class="right-pane">
         <div class="files-pane">
           <div class="pane-title"><span data-icon-name="changes">Changed Files</span></div>
@@ -503,6 +511,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         </div>
       </section>
     </main>
+    <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize diff pane"></div>
     <section class="diff-pane" aria-label="Diff preview">
       <div class="pane-title">
         <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>

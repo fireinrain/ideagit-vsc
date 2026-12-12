@@ -17,6 +17,7 @@ import { ChangelistService } from './application/changelistService';
 import { ShelfTreeProvider, type ShelfNode } from './ui/shelfTree';
 import { ShelfService } from './application/shelfService';
 import { ShelfStore } from './persistence/shelfStore';
+import { LayoutStore } from './persistence/layoutStore';
 import { BranchTreeProvider, type BranchNode } from './ui/branchTree';
 import { BranchService } from './application/branchService';
 import { FileHistoryController } from './ui/fileHistoryController';
@@ -120,7 +121,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const branchTree = new BranchTreeProvider(registry, refreshCoordinator, context.extensionUri);
   const branchView = vscode.window.createTreeView('ideagit.branches', { treeDataProvider: branchTree });
   const logView = new LogViewProvider(
-    { registry, refresh: refreshCoordinator, logService, commitActions, logger },
+    {
+      registry,
+      refresh: refreshCoordinator,
+      logService,
+      commitActions,
+      layout: new LayoutStore(context.workspaceState),
+      logger,
+    },
     context.extensionUri,
   );
   const changesService = new ChangesService(registry);

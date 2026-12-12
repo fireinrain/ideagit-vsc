@@ -699,6 +699,18 @@
         "contents": "No shelves.\n[Shelf Changes](command:ideagit.shelf.create)"
       }
     ],
+    "keybindings": [
+      {
+        "command": "ideagit.openLog",
+        "key": "ctrl+alt+shift+g",
+        "mac": "cmd+alt+shift+g"
+      },
+      {
+        "command": "ideagit.openCommit",
+        "key": "ctrl+alt+shift+c",
+        "mac": "cmd+alt+shift+c"
+      }
+    ],
     "configuration": {
       "title": "IdeaGit",
       "properties": {

@@ -88,6 +88,10 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
 - Diagnostics: `IdeaGit: Show Diagnostics` (versions, repository layout, HEAD
   and operation state, recent Git commands with messages/filters/URLs redacted)
   and `IdeaGit: Export Diagnostics`.
+- Draggable splitters in the Git Log (details width, diff height); sizes are
+  persisted in `workspaceState`.
+- IDEA-style default shortcuts for opening the Log and Commit views; they are
+  normal VS Code keybindings and can be changed in Keyboard Shortcuts.
 - IntelliJ Platform icons for the UI (see `resources/icons/README.md`).
 
 ## Requirements
@@ -135,6 +139,15 @@ run `IdeaGit: Open Git Log`.
 | `ideagit.log.pageSize` | `50` | Commits loaded per page |
 | `ideagit.log.autoRefresh` | `true` | Reload the Log when HEAD changes |
 | `ideagit.git.executable` | `""` | Git executable; empty means `git` from `PATH` |
+
+## Keybindings
+
+| Command | Windows / Linux | macOS |
+|---|---|---|
+| `IdeaGit: Open Git Log` | `Ctrl+Alt+Shift+G` | `Cmd+Alt+Shift+G` |
+| `IdeaGit: Open Commit Workbench` | `Ctrl+Alt+Shift+C` | `Cmd+Alt+Shift+C` |
+
+These avoid VS Code's default shortcuts and can be reconfigured.
 
 ## Development
 

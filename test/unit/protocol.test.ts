@@ -76,4 +76,17 @@ describe('parseWebviewMessage', () => {
     expect(parseWebviewMessage(null)).toBeUndefined();
     expect(parseWebviewMessage([{ ...base, type: 'ready' }])).toBeUndefined();
   });
+
+  it('validates layout.save payloads', () => {
+    expect(
+      parseWebviewMessage({
+        ...base,
+        type: 'layout.save',
+        payload: { panes: { rightPaneWidth: 400, diffHeight: 200 } },
+      }),
+    ).toMatchObject({ payload: { panes: { rightPaneWidth: 400, diffHeight: 200 } } });
+    expect(parseWebviewMessage({ ...base, type: 'layout.save', payload: { panes: { a: '400' } } })).toBeUndefined();
+    expect(parseWebviewMessage({ ...base, type: 'layout.save', payload: { panes: { a: -1 } } })).toBeUndefined();
+    expect(parseWebviewMessage({ ...base, type: 'layout.save', payload: {} })).toBeUndefined();
+  });
 });

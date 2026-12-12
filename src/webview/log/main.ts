@@ -61,14 +61,96 @@ const diffPreview = required<HTMLPreElement>('diff-preview');
 const openDiffButton = required<HTMLButtonElement>('open-diff');
 const statusLine = required('status');
 const commitMenu = required('commit-menu');
+const app = required('app');
+const verticalSplitter = required('splitter-vertical');
+const horizontalSplitter = required('splitter-horizontal');
 
 initIcons();
+
+const MIN_RIGHT_WIDTH = 220;
+const MAX_RIGHT_WIDTH = 900;
+const MIN_DIFF_HEIGHT = 80;
+const MAX_DIFF_HEIGHT = 800;
+
+let rightPaneWidth = 340;
+let diffHeight = 220;
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+function applyLayout(): void {
+  app.style.setProperty('--right-pane-width', `${Math.round(rightPaneWidth)}px`);
+  app.style.setProperty('--diff-height', `${Math.round(diffHeight)}px`);
+}
+
+function initLayout(layout?: Record<string, number>): void {
+  if (layout) {
+    const width = layout['rightPaneWidth'];
+    const height = layout['diffHeight'];
+    if (typeof width === 'number') rightPaneWidth = clamp(width, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH);
+    if (typeof height === 'number') diffHeight = clamp(height, MIN_DIFF_HEIGHT, MAX_DIFF_HEIGHT);
+  }
+  applyLayout();
+}
+
+function persistLayout(): void {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    vscode.postMessage({
+      v: PROTOCOL_VERSION,
+      requestId: nextId(),
+      type: 'layout.save',
+      repoId: state.selectedRepoId,
+      payload: { panes: { rightPaneWidth: Math.round(rightPaneWidth), diffHeight: Math.round(diffHeight) } },
+    });
+  }, 300);
+}
+
+function attachSplitter(
+  element: HTMLElement,
+  axis: 'x' | 'y',
+  getValue: () => number,
+  setValue: (value: number) => void,
+): void {
+  element.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    const start = axis === 'x' ? event.clientX : event.clientY;
+    const initial = getValue();
+    element.setPointerCapture(event.pointerId);
+    const onMove = (moveEvent: PointerEvent): void => {
+      const delta = (axis === 'x' ? moveEvent.clientX : moveEvent.clientY) - start;
+      // Dragging left/up grows the adjacent pane.
+      setValue(initial - delta);
+      applyLayout();
+    };
+    const onUp = (): void => {
+      element.removeEventListener('pointermove', onMove);
+      element.removeEventListener('pointerup', onUp);
+      element.removeEventListener('pointercancel', onUp);
+      persistLayout();
+    };
+    element.addEventListener('pointermove', onMove);
+    element.addEventListener('pointerup', onUp);
+    element.addEventListener('pointercancel', onUp);
+  });
+}
+
+attachSplitter(verticalSplitter, 'x', () => rightPaneWidth, (value) => {
+  rightPaneWidth = clamp(value, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH);
+});
+attachSplitter(horizontalSplitter, 'y', () => diffHeight, (value) => {
+  diffHeight = clamp(value, MIN_DIFF_HEIGHT, MAX_DIFF_HEIGHT);
+});
+applyLayout();
 
 window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   const message = event.data;
   switch (message.type) {
     case 'init':
       renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.branches);
+      initLayout(message.payload.layout);
       break;
     case 'log.page':
       renderLogPage(message.payload.commits, message.payload.reset, message.payload.hasMore);

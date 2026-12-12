@@ -73,9 +73,9 @@
 [ ] Force worktree removal - intentionally not exposed
 
 ## Phase 6 - Polish
-[ ] IDEA-style keybindings
+[x] IDEA-style keybindings (Log/Commit defaults, fully configurable)
 [ ] Context menus on all views
-[ ] Layout / splitter persistence
+[~] Layout persistence: Log view splitters (details width, diff height); Commit view not yet
 [x] Diagnostics command and sanitized log export
 [ ] Localization and accessibility audit
 [ ] GitHub / GitLab integration

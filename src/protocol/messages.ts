@@ -64,6 +64,7 @@ export type WebviewToHost =
   | Envelope<'commit.action', { hash: string; action: CommitAction }>
   | Envelope<'file.select', { hash: string; parentHash: string; path: string }>
   | Envelope<'diff.open', { hash: string; parentHash: string; path: string }>
+  | Envelope<'layout.save', { panes: Record<string, number> }>
   | Envelope<'refresh', Record<string, never>>;
 
 // ---------------------------------------------------------------------------
@@ -71,7 +72,7 @@ export type WebviewToHost =
 // ---------------------------------------------------------------------------
 
 export type HostToWebview =
-  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; branches: BranchItem[] }>
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; branches: BranchItem[]; layout?: Record<string, number> }>
   | Envelope<'log.page', {
       commits: CommitListEntry[];
       offset: number;
@@ -130,6 +131,11 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
       return { ...base, type, payload: {} };
     case 'refresh':
       return { ...base, type, payload: {} };
+    case 'layout.save': {
+      const panes = sanitizeLayout(payload['panes']);
+      if (!panes) return undefined;
+      return { ...base, type, payload: { panes } };
+    }
     case 'commit.select': {
       const hash = readHash(payload['hash']);
       if (!hash) return undefined;
@@ -158,8 +164,7 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
   }
 }
 
-function sanitizeFilter(input: unknown): LogFilter {
-  if (!isRecord(input)) return {};
+function sanitizeFilter(input: unknown): LogFilter {  if (!isRecord(input)) return {};
   const out: LogFilter = {};
   const text = readString(input['text'], 200);
   if (text) out.text = text;
@@ -200,6 +205,20 @@ export function readPath(value: unknown): string | undefined {
   if (value.length === 0 || value.length > 4096) return undefined;
   if (value.includes('\0')) return undefined;
   return value;
+}
+
+/** Validates a persisted webview layout: bounded keys and finite sizes. */
+export function sanitizeLayout(input: unknown): Record<string, number> | undefined {
+  if (!isRecord(input)) return undefined;
+  const entries = Object.entries(input);
+  if (entries.length > 20) return undefined;
+  const result: Record<string, number> = {};
+  for (const [key, value] of entries) {
+    if (!/^[a-zA-Z][a-zA-Z0-9]{0,40}$/.test(key)) return undefined;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100_000) return undefined;
+    result[key] = Math.round(value);
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
