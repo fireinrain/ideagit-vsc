@@ -12,6 +12,11 @@ export interface LogFilter {
   hideMerges?: boolean;
   /** Treat `text` as an extended regular expression instead of a literal. */
   regex?: boolean;
+  /** Revision range such as main..feature (takes precedence over branch). */
+  range?: string;
+  firstParent?: boolean;
+  /** Commit ordering; defaults to date order. */
+  order?: 'date' | 'topo';
 }
 
 export function isEmptyFilter(filter: LogFilter): boolean {
@@ -23,7 +28,10 @@ export function isEmptyFilter(filter: LogFilter): boolean {
     !filter.since &&
     !filter.until &&
     !filter.hideMerges &&
-    !filter.regex
+    !filter.regex &&
+    !filter.range &&
+    !filter.firstParent &&
+    !filter.order
   );
 }
 
@@ -52,7 +60,11 @@ export function normalizeLogFilter(input: unknown): LogFilter {
   if (since) filter.since = since;
   const until = read('until', 40);
   if (until) filter.until = until;
+  const range = read('range', 200);
+  if (range) filter.range = range;
   if (source['hideMerges'] === true) filter.hideMerges = true;
   if (source['regex'] === true) filter.regex = true;
+  if (source['firstParent'] === true) filter.firstParent = true;
+  if (source['order'] === 'topo') filter.order = 'topo';
   return filter;
 }

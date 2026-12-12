@@ -8,17 +8,23 @@ import { LOG_FORMAT } from './parsers/log';
  * separate token) and paths always follow `--`, so they cannot become options.
  */
 export function buildLogArgs(filter: LogFilter, skip: number, maxEntries: number): string[] {
-  const args = ['log', `--format=${LOG_FORMAT}`, `--max-count=${maxEntries}`, `--skip=${skip}`, '--date-order'];
+  const args = ['log', `--format=${LOG_FORMAT}`, `--max-count=${maxEntries}`, `--skip=${skip}`];
+  args.push(filter.order === 'topo' ? '--topo-order' : '--date-order');
   if (filter.text) {
     args.push(filter.regex ? '--extended-regexp' : '--fixed-strings', `--grep=${filter.text}`);
   }
   if (filter.author) args.push(`--author=${filter.author}`);
   if (filter.hideMerges) args.push('--no-merges');
+  if (filter.firstParent) args.push('--first-parent');
   if (filter.since) args.push(`--after=${filter.since}`);
   if (filter.until) args.push(`--before=${filter.until}`);
-  if (filter.branch && !filter.branch.startsWith('-') && !filter.branch.includes('\0')) {
-    args.push(filter.branch);
-  }
+  const revision =
+    filter.range && !filter.range.startsWith('-') && !filter.range.includes('\0')
+      ? filter.range
+      : filter.branch && !filter.branch.startsWith('-') && !filter.branch.includes('\0')
+        ? filter.branch
+        : undefined;
+  if (revision) args.push(revision);
   if (filter.path) args.push('--', filter.path);
   return args;
 }

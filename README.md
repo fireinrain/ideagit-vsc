@@ -20,8 +20,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   - paged commit loading (infinite scroll);
   - DAG graph lanes rendered as SVG;
   - branch/tag/remote/HEAD decorations;
-  - message, author, branch, path, date-range and regex filters with removable
-    chips and Clear All;
+  - message, author, branch, path, commit range, date-range and regex filters,
+    first-parent and topological ordering, with removable chips and Clear All;
   - commit details, changed file list;
   - inline diff preview and "Open Diff" in the native diff editor;
   - first-parent default for merge commits, with a parent switcher;

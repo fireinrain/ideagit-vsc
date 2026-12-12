@@ -12,6 +12,11 @@ describe('normalizeLogFilter', () => {
     expect(
       normalizeLogFilter({ text: 'x', since: ' 2026-01-01 ', until: '2026-02-01', regex: true }),
     ).toEqual({ text: 'x', since: '2026-01-01', until: '2026-02-01', regex: true });
+    expect(normalizeLogFilter({ range: ' a..b ', firstParent: true, order: 'topo' })).toEqual({
+      range: 'a..b',
+      firstParent: true,
+      order: 'topo',
+    });
   });
 
   it('only accepts hideMerges === true', () => {
@@ -69,6 +74,20 @@ describe('buildLogArgs', () => {
     expect(args).toContain('--extended-regexp');
     expect(args).not.toContain('--fixed-strings');
     expect(args).toContain('--grep=fix|feat');
+  });
+
+  it('supports range, first-parent and topological ordering', () => {
+    const args = buildLogArgs(
+      { range: 'main..feature', branch: 'main', firstParent: true, order: 'topo' },
+      0,
+      10,
+    );
+    expect(args).toContain('--topo-order');
+    expect(args).not.toContain('--date-order');
+    expect(args).toContain('--first-parent');
+    expect(args).toContain('main..feature');
+    // The range takes precedence over the branch filter.
+    expect(args).not.toContain('main');
   });
 
   it('keeps paging even with an empty filter', () => {

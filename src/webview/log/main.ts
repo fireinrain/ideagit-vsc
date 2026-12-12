@@ -49,6 +49,9 @@ const filterText = required<HTMLInputElement>('filter-text');
 const filterAuthor = required<HTMLInputElement>('filter-author');
 const filterBranch = required<HTMLSelectElement>('filter-branch');
 const filterPath = required<HTMLInputElement>('filter-path');
+const filterRange = required<HTMLInputElement>('filter-range');
+const filterOrder = required<HTMLSelectElement>('filter-order');
+const filterFirstParent = required<HTMLInputElement>('filter-first-parent');
 const filterSince = required<HTMLInputElement>('filter-since');
 const filterUntil = required<HTMLInputElement>('filter-until');
 const filterRegex = required<HTMLInputElement>('filter-regex');
@@ -224,6 +227,9 @@ const applyFilterDebounced = (): void => {
 filterText.addEventListener('input', applyFilterDebounced);
 filterAuthor.addEventListener('input', applyFilterDebounced);
 filterPath.addEventListener('input', applyFilterDebounced);
+filterRange.addEventListener('input', applyFilterDebounced);
+filterOrder.addEventListener('change', postFilter);
+filterFirstParent.addEventListener('change', postFilter);
 filterBranch.addEventListener('change', postFilter);
 filterSince.addEventListener('change', postFilter);
 filterUntil.addEventListener('change', postFilter);
@@ -234,6 +240,9 @@ filterClear.addEventListener('click', () => {
   filterAuthor.value = '';
   filterBranch.value = '';
   filterPath.value = '';
+  filterRange.value = '';
+  filterOrder.value = 'date';
+  filterFirstParent.checked = false;
   filterSince.value = '';
   filterUntil.value = '';
   filterRegex.checked = false;
@@ -353,6 +362,9 @@ function currentFilter(): LogFilter {
   if (filterAuthor.value.trim()) filter.author = filterAuthor.value.trim();
   if (filterBranch.value) filter.branch = filterBranch.value;
   if (filterPath.value.trim()) filter.path = filterPath.value.trim();
+  if (filterRange.value.trim()) filter.range = filterRange.value.trim();
+  if (filterOrder.value === 'topo') filter.order = 'topo';
+  if (filterFirstParent.checked) filter.firstParent = true;
   if (filterSince.value) filter.since = filterSince.value;
   if (filterUntil.value) filter.until = filterUntil.value;
   if (filterRegex.checked) filter.regex = true;
@@ -379,6 +391,11 @@ function activeChips(): FilterChip[] {
     });
   }
   if (filterPath.value.trim()) add(`path: ${filterPath.value.trim()}`, () => (filterPath.value = ''));
+  if (filterRange.value.trim()) add(`range: ${filterRange.value.trim()}`, () => (filterRange.value = ''));
+  if (filterOrder.value === 'topo') {
+    add('topological order', () => (filterOrder.value = 'date'));
+  }
+  if (filterFirstParent.checked) add('first parent', () => (filterFirstParent.checked = false));
   if (filterSince.value) add(`since: ${filterSince.value}`, () => (filterSince.value = ''));
   if (filterUntil.value) add(`until: ${filterUntil.value}`, () => (filterUntil.value = ''));
   if (filterRegex.checked) add('regex', () => (filterRegex.checked = false));

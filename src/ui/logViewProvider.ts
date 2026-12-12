@@ -525,10 +525,13 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
     </div>
     <div class="filters filters-secondary">
       <input id="filter-path" type="search" placeholder="Path…" aria-label="Filter by path">
+      <input id="filter-range" type="search" placeholder="Range (from..to)…" aria-label="Commit range">
       <input id="filter-since" type="date" aria-label="Since date">
       <input id="filter-until" type="date" aria-label="Until date">
+      <select id="filter-order" aria-label="Commit order"><option value="date">Date order</option><option value="topo">Topological</option></select>
       <label class="check"><input id="filter-regex" type="checkbox"> Regex</label>
       <label class="check"><input id="filter-hide-merges" type="checkbox"> Hide merges</label>
+      <label class="check"><input id="filter-first-parent" type="checkbox"> First parent</label>
     </div>
     <div id="filter-chips" class="filter-chips" aria-label="Active filters"></div>
     <main class="body">
