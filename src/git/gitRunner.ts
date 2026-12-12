@@ -23,6 +23,19 @@ export interface GitCommandResult {
   timedOut: boolean;
 }
 
+/** Bounded, in-memory record of executed commands (never stdin/env/content). */
+export interface GitCommandRecord {
+  at: number;
+  args: readonly string[];
+  cwd: string;
+  exitCode: number;
+  durationMs: number;
+  cancelled: boolean;
+  timedOut: boolean;
+}
+
+const HISTORY_LIMIT = 50;
+
 const DEFAULT_MAX_BUFFER = 64 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 60_000;
 
@@ -39,11 +52,22 @@ const DEFAULT_TIMEOUT_MS = 60_000;
  */
 export class GitRunner {
   private readonly mutationQueues = new Map<string, Promise<void>>();
+  private readonly history: GitCommandRecord[] = [];
 
   constructor(private readonly executable: string = 'git') {}
 
   get gitExecutable(): string {
     return this.executable;
+  }
+
+  /** Most recent commands, oldest first, capped at 50. */
+  getHistory(): readonly GitCommandRecord[] {
+    return this.history;
+  }
+
+  private record(record: GitCommandRecord): void {
+    this.history.push(record);
+    if (this.history.length > HISTORY_LIMIT) this.history.shift();
   }
 
   run(spec: GitCommandSpec): Promise<GitCommandResult> {
@@ -124,10 +148,20 @@ export class GitRunner {
         if (settled) return;
         settled = true;
         cleanup();
+        const exitCode = code ?? -1;
+        this.record({
+          at: Date.now(),
+          args: spec.args,
+          cwd: spec.cwd,
+          exitCode,
+          durationMs: Date.now() - started,
+          cancelled,
+          timedOut,
+        });
         resolve({
           args: spec.args,
           cwd: spec.cwd,
-          exitCode: code ?? -1,
+          exitCode,
           stdout: Buffer.concat(stdoutChunks),
           stderr: Buffer.concat(stderrChunks),
           durationMs: Date.now() - started,

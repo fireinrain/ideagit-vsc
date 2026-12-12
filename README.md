@@ -85,6 +85,9 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   through prompts, executed with a fixed sequence editor; conflicts keep the
   rebase state and use Continue / Skip / Abort. Reword and drag-reordering are
   not available yet.
+- Diagnostics: `IdeaGit: Show Diagnostics` (versions, repository layout, HEAD
+  and operation state, recent Git commands with messages/filters/URLs redacted)
+  and `IdeaGit: Export Diagnostics`.
 - IntelliJ Platform icons for the UI (see `resources/icons/README.md`).
 
 ## Requirements
@@ -122,6 +125,8 @@ run `IdeaGit: Open Git Log`.
 | `IdeaGit: Shelf Changes` | Save selected changes as a shelf patch |
 | `IdeaGit: New Branch` | Create a local branch (optionally checkout) |
 | `IdeaGit: Compare Two Revisions` | Diff two refs file by file |
+| `IdeaGit: Show Diagnostics` | Show sanitized diagnostics |
+| `IdeaGit: Export Diagnostics` | Save diagnostics to a file |
 
 ## Settings
 

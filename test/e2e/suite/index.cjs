@@ -14,6 +14,10 @@ exports.run = async function run() {
   assert.ok(commands.includes('ideagit.openLog'), 'ideagit.openLog command should be registered');
   assert.ok(commands.includes('ideagit.openCommit'), 'ideagit.openCommit command should be registered');
   assert.ok(
+    commands.includes('ideagit.showDiagnostics'),
+    'ideagit.showDiagnostics command should be registered',
+  );
+  assert.ok(
     commands.includes('ideagit.refreshRepository'),
     'ideagit.refreshRepository command should be registered',
   );
@@ -26,6 +30,8 @@ exports.run = async function run() {
   await new Promise((resolve) => setTimeout(resolve, 2000));
 
   await vscode.commands.executeCommand('ideagit.refreshRepository');
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await vscode.commands.executeCommand('ideagit.showDiagnostics');
   await new Promise((resolve) => setTimeout(resolve, 500));
 
   console.log('[e2e] IdeaGit activated and Log webview opened');

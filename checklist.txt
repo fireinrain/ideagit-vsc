@@ -76,7 +76,7 @@
 [ ] IDEA-style keybindings
 [ ] Context menus on all views
 [ ] Layout / splitter persistence
-[ ] Diagnostics command and sanitized log export
+[x] Diagnostics command and sanitized log export
 [ ] Localization and accessibility audit
 [ ] GitHub / GitLab integration
 

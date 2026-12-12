@@ -446,6 +446,24 @@
           "light": "resources/icons/commit.svg",
           "dark": "resources/icons/commit_dark.svg"
         }
+      },
+      {
+        "command": "ideagit.showDiagnostics",
+        "title": "Show Diagnostics",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/history.svg",
+          "dark": "resources/icons/history_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.exportDiagnostics",
+        "title": "Export Diagnostics",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
+        }
       }
     ],
     "menus": {

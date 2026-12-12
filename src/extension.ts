@@ -23,6 +23,7 @@ import { FileHistoryController } from './ui/fileHistoryController';
 import { CompareController } from './ui/compareController';
 import { InteractiveRebaseService } from './application/interactiveRebaseService';
 import { CommitCheckRegistry, CommitChecksService, IndexCommitCheck } from './application/commitCheckRegistry';
+import { DiagnosticsService } from './application/diagnosticsService';
 import type { IdeaGitApi } from './api';
 import { LogViewProvider } from './ui/logViewProvider';
 import { CommitViewProvider } from './ui/commitViewProvider';
@@ -76,6 +77,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const commitCheckRegistry = new CommitCheckRegistry();
   commitCheckRegistry.register(new IndexCommitCheck());
   const commitChecks = new CommitChecksService(commitCheckRegistry);
+  const diagnosticsService = new DiagnosticsService(
+    registry,
+    refreshCoordinator,
+    runner,
+    logger,
+    context.extension.packageJSON.version as string,
+  );
   const statusBar = new StatusBarController(registry, refreshCoordinator);
   const treeProvider = new RepositoriesTreeProvider(registry, refreshCoordinator, context.extensionUri);
   const treeView = vscode.window.createTreeView('ideagit.repositories', {
@@ -273,6 +281,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       'ideagit.interactiveRebase',
       (repoId?: RepositoryId, base?: string) => interactiveRebase.start(repoId, base),
     ),
+    vscode.commands.registerCommand('ideagit.showDiagnostics', () => diagnosticsService.show()),
+    vscode.commands.registerCommand('ideagit.exportDiagnostics', () => diagnosticsService.exportToFile()),
     vscode.workspace.onDidSaveTextDocument((document) => refreshUris([document.uri])),
     vscode.workspace.onDidCreateFiles((event) => refreshUris(event.files)),
     vscode.workspace.onDidDeleteFiles((event) => refreshUris(event.files)),

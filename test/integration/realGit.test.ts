@@ -14,6 +14,7 @@ import { parseForEachRef, FOR_EACH_REF_FORMAT } from '../../src/git/parsers/forE
 import { classifyGitFailure } from '../../src/git/gitError';
 import { EMPTY_TREE_HASH } from '../../src/domain/commit/emptyTree';
 import { buildPatchWithHunks, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
+import { formatCommandRecord } from '../../src/git/diagnostics';
 
 const fixtures: GitFixture[] = [];
 const extraDirs: string[] = [];
@@ -1005,5 +1006,21 @@ describe('GitRunner', () => {
     expect(result.exitCode).not.toBe(0);
     const failure = classifyGitFailure(result.exitCode, result.stderr.toString('utf8'));
     expect(failure.category).toBe('not-repository');
+  });
+
+  it('keeps a bounded, content-free command history', async () => {
+    const repo = fixture();
+    const localRunner = new GitRunner('git');
+    await localRunner.run({ args: ['rev-parse', '--is-inside-work-tree'], cwd: repo.dir });
+    await localRunner.run({ args: ['commit', '-m', 'secret message'], cwd: repo.dir });
+
+    const history = localRunner.getHistory();
+    expect(history).toHaveLength(2);
+    expect(history[0]?.args).toContain('rev-parse');
+    // Only metadata is stored, never output or stdin.
+    expect(history[0]).not.toHaveProperty('stdout');
+    expect(history[0]).not.toHaveProperty('stderr');
+    // The commit message is redacted at display time.
+    expect(formatCommandRecord(history[1]!, 1)).not.toContain('secret message');
   });
 });
