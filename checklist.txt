@@ -19,7 +19,7 @@
 [x] Paged log loading with incremental DAG layout
 [x] Ref decorations (HEAD/branch/remote/tag)
 [x] Message / author / branch filters
-[~] Path / date / regex / hide-merge filters not exposed in the UI
+[x] Path / date / regex / hide-merge filters (Log UI, removable chips, Clear All)
 [~] No virtual scrolling (DOM grows with loaded pages)
 [x] Commit details and changed file list
 [x] Inline diff preview and open native diff

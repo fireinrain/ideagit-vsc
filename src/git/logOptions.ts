@@ -9,9 +9,13 @@ import { LOG_FORMAT } from './parsers/log';
  */
 export function buildLogArgs(filter: LogFilter, skip: number, maxEntries: number): string[] {
   const args = ['log', `--format=${LOG_FORMAT}`, `--max-count=${maxEntries}`, `--skip=${skip}`, '--date-order'];
-  if (filter.text) args.push('--fixed-strings', `--grep=${filter.text}`);
+  if (filter.text) {
+    args.push(filter.regex ? '--extended-regexp' : '--fixed-strings', `--grep=${filter.text}`);
+  }
   if (filter.author) args.push(`--author=${filter.author}`);
   if (filter.hideMerges) args.push('--no-merges');
+  if (filter.since) args.push(`--after=${filter.since}`);
+  if (filter.until) args.push(`--before=${filter.until}`);
   if (filter.branch && !filter.branch.startsWith('-') && !filter.branch.includes('\0')) {
     args.push(filter.branch);
   }

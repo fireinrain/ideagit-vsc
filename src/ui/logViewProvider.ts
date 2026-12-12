@@ -523,6 +523,14 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
       <select id="filter-branch" aria-label="Branch filter"><option value="">All branches</option></select>
       <button id="filter-clear" class="secondary" type="button">Clear</button>
     </div>
+    <div class="filters filters-secondary">
+      <input id="filter-path" type="search" placeholder="Path…" aria-label="Filter by path">
+      <input id="filter-since" type="date" aria-label="Since date">
+      <input id="filter-until" type="date" aria-label="Until date">
+      <label class="check"><input id="filter-regex" type="checkbox"> Regex</label>
+      <label class="check"><input id="filter-hide-merges" type="checkbox"> Hide merges</label>
+    </div>
+    <div id="filter-chips" class="filter-chips" aria-label="Active filters"></div>
     <main class="body">
       <aside class="branches-pane" aria-label="Branches">
         <div class="pane-title"><span data-icon-name="branch">Branches</span></div>

@@ -37,7 +37,8 @@ input {
 }
 
 select,
-input[type='search'] {
+input[type='search'],
+input[type='date'] {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, transparent);
@@ -48,6 +49,7 @@ input[type='search'] {
 
 select:focus,
 input[type='search']:focus,
+input[type='date']:focus,
 button:focus-visible {
   border-color: var(--vscode-focusBorder);
   outline: 1px solid var(--vscode-focusBorder);
@@ -138,6 +140,59 @@ button:disabled {
 
 #filter-author {
   flex: 0 1 140px;
+}
+
+.filters-secondary {
+  flex-wrap: wrap;
+}
+
+.filters-secondary input[type='date'] {
+  width: 132px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 8px 4px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 10px;
+  line-height: 16px;
+  max-width: 320px;
+}
+
+.filter-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  padding: 0 4px;
+  background: transparent;
+  color: inherit;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 14px;
 }
 
 .body {

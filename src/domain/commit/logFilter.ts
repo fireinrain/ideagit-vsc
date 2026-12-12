@@ -1,15 +1,30 @@
 export interface LogFilter {
-  /** Free text. Phase 1: matched against the commit message (git log --grep). */
+  /** Free text. Matched against the commit message (git log --grep). */
   text?: string;
   /** Restrict to commits reachable from this ref, e.g. refs/heads/main or main. */
   branch?: string;
   author?: string;
   path?: string;
+  /** ISO date or any date Git understands (git log --after). */
+  since?: string;
+  /** ISO date or any date Git understands (git log --before). */
+  until?: string;
   hideMerges?: boolean;
+  /** Treat `text` as an extended regular expression instead of a literal. */
+  regex?: boolean;
 }
 
 export function isEmptyFilter(filter: LogFilter): boolean {
-  return !filter.text && !filter.branch && !filter.author && !filter.path && !filter.hideMerges;
+  return (
+    !filter.text &&
+    !filter.branch &&
+    !filter.author &&
+    !filter.path &&
+    !filter.since &&
+    !filter.until &&
+    !filter.hideMerges &&
+    !filter.regex
+  );
 }
 
 /**
@@ -33,6 +48,11 @@ export function normalizeLogFilter(input: unknown): LogFilter {
   if (author) filter.author = author;
   const path = read('path', 500);
   if (path) filter.path = path;
+  const since = read('since', 40);
+  if (since) filter.since = since;
+  const until = read('until', 40);
+  if (until) filter.until = until;
   if (source['hideMerges'] === true) filter.hideMerges = true;
+  if (source['regex'] === true) filter.regex = true;
   return filter;
 }

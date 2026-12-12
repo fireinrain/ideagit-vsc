@@ -48,6 +48,12 @@ const refreshButton = required<HTMLButtonElement>('refresh');
 const filterText = required<HTMLInputElement>('filter-text');
 const filterAuthor = required<HTMLInputElement>('filter-author');
 const filterBranch = required<HTMLSelectElement>('filter-branch');
+const filterPath = required<HTMLInputElement>('filter-path');
+const filterSince = required<HTMLInputElement>('filter-since');
+const filterUntil = required<HTMLInputElement>('filter-until');
+const filterRegex = required<HTMLInputElement>('filter-regex');
+const filterHideMerges = required<HTMLInputElement>('filter-hide-merges');
+const filterChips = required('filter-chips');
 const filterClear = required<HTMLButtonElement>('filter-clear');
 const branchesList = required('branches');
 const commitList = required('commit-list');
@@ -200,6 +206,7 @@ refreshButton.addEventListener('click', () => {
 
 let filterTimer: ReturnType<typeof setTimeout> | undefined;
 const postFilter = (): void => {
+  renderChips();
   const filter = currentFilter();
   vscode.postMessage({
     v: PROTOCOL_VERSION,
@@ -216,11 +223,21 @@ const applyFilterDebounced = (): void => {
 
 filterText.addEventListener('input', applyFilterDebounced);
 filterAuthor.addEventListener('input', applyFilterDebounced);
+filterPath.addEventListener('input', applyFilterDebounced);
 filterBranch.addEventListener('change', postFilter);
+filterSince.addEventListener('change', postFilter);
+filterUntil.addEventListener('change', postFilter);
+filterRegex.addEventListener('change', postFilter);
+filterHideMerges.addEventListener('change', postFilter);
 filterClear.addEventListener('click', () => {
   filterText.value = '';
   filterAuthor.value = '';
   filterBranch.value = '';
+  filterPath.value = '';
+  filterSince.value = '';
+  filterUntil.value = '';
+  filterRegex.checked = false;
+  filterHideMerges.checked = false;
   renderBranches();
   postFilter();
 });
@@ -335,7 +352,59 @@ function currentFilter(): LogFilter {
   if (filterText.value.trim()) filter.text = filterText.value.trim();
   if (filterAuthor.value.trim()) filter.author = filterAuthor.value.trim();
   if (filterBranch.value) filter.branch = filterBranch.value;
+  if (filterPath.value.trim()) filter.path = filterPath.value.trim();
+  if (filterSince.value) filter.since = filterSince.value;
+  if (filterUntil.value) filter.until = filterUntil.value;
+  if (filterRegex.checked) filter.regex = true;
+  if (filterHideMerges.checked) filter.hideMerges = true;
   return filter;
+}
+
+interface FilterChip {
+  label: string;
+  clear: () => void;
+}
+
+function activeChips(): FilterChip[] {
+  const chips: FilterChip[] = [];
+  const add = (label: string, clear: () => void): void => {
+    chips.push({ label, clear });
+  };
+  if (filterText.value.trim()) add(`message: ${filterText.value.trim()}`, () => (filterText.value = ''));
+  if (filterAuthor.value.trim()) add(`author: ${filterAuthor.value.trim()}`, () => (filterAuthor.value = ''));
+  if (filterBranch.value) {
+    add(`branch: ${filterBranch.value}`, () => {
+      filterBranch.value = '';
+      renderBranches();
+    });
+  }
+  if (filterPath.value.trim()) add(`path: ${filterPath.value.trim()}`, () => (filterPath.value = ''));
+  if (filterSince.value) add(`since: ${filterSince.value}`, () => (filterSince.value = ''));
+  if (filterUntil.value) add(`until: ${filterUntil.value}`, () => (filterUntil.value = ''));
+  if (filterRegex.checked) add('regex', () => (filterRegex.checked = false));
+  if (filterHideMerges.checked) add('hide merges', () => (filterHideMerges.checked = false));
+  return chips;
+}
+
+function renderChips(): void {
+  filterChips.replaceChildren();
+  for (const chip of activeChips()) {
+    const element = document.createElement('span');
+    element.className = 'filter-chip';
+    const label = document.createElement('span');
+    label.textContent = chip.label;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'chip-remove';
+    remove.setAttribute('aria-label', `Remove filter ${chip.label}`);
+    remove.textContent = '×';
+    remove.addEventListener('click', () => {
+      chip.clear();
+      postFilter();
+    });
+    element.append(label, remove);
+    filterChips.append(element);
+  }
 }
 
 function renderInit(

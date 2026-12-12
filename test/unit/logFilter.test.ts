@@ -9,6 +9,9 @@ describe('normalizeLogFilter', () => {
       text: 'hello',
       author: 'Ann',
     });
+    expect(
+      normalizeLogFilter({ text: 'x', since: ' 2026-01-01 ', until: '2026-02-01', regex: true }),
+    ).toEqual({ text: 'x', since: '2026-01-01', until: '2026-02-01', regex: true });
   });
 
   it('only accepts hideMerges === true', () => {
@@ -29,7 +32,21 @@ describe('normalizeLogFilter', () => {
 
 describe('buildLogArgs', () => {
   it('maps the filter to git log arguments with paging', () => {
-    expect(buildLogArgs({ text: 'fix', author: 'Ann', branch: 'main', path: 'src', hideMerges: true }, 50, 25)).toEqual([
+    expect(
+      buildLogArgs(
+        {
+          text: 'fix',
+          author: 'Ann',
+          branch: 'main',
+          path: 'src',
+          hideMerges: true,
+          since: '2026-01-01',
+          until: '2026-02-01',
+        },
+        50,
+        25,
+      ),
+    ).toEqual([
       'log',
       `--format=${LOG_FORMAT}`,
       '--max-count=25',
@@ -39,10 +56,19 @@ describe('buildLogArgs', () => {
       '--grep=fix',
       '--author=Ann',
       '--no-merges',
+      '--after=2026-01-01',
+      '--before=2026-02-01',
       'main',
       '--',
       'src',
     ]);
+  });
+
+  it('uses extended regex instead of fixed strings when requested', () => {
+    const args = buildLogArgs({ text: 'fix|feat', regex: true }, 0, 10);
+    expect(args).toContain('--extended-regexp');
+    expect(args).not.toContain('--fixed-strings');
+    expect(args).toContain('--grep=fix|feat');
   });
 
   it('keeps paging even with an empty filter', () => {
