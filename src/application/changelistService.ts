@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import {
   assignPath,
+  assignPaths,
   createChangelist,
   deleteChangelist,
   ensureChangelists,
@@ -148,6 +149,12 @@ export class ChangelistService implements vscode.Disposable {
     } catch (error) {
       this.fail('Move file failed', error);
     }
+  }
+
+  /** Assigns several paths to one changelist in a single persisted update. */
+  async assignFiles(repoId: RepositoryId, paths: readonly string[], listId: string): Promise<void> {
+    const state = this.get(repoId);
+    await this.update(repoId, assignPaths(state, paths, listId));
   }
 
   /** Migrates assignments when Git reports renames. Called by the tree on refresh. */

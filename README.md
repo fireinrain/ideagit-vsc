@@ -69,8 +69,9 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   unmerged history. Merge/rebase conflicts keep Git's operation state and link
   to Continue / Skip / Abort. No automatic stash.
 - Shelves view: save selected tracked changes as a plugin-managed patch
-  (never a Git stash), preview, apply (always kept) and delete. Shelf data lives
-  in the extension's global storage - not in your repository.
+  (never a Git stash), preview, apply to a chosen changelist (always kept) and
+  delete. Shelf data lives in the extension's global storage - not in your
+  repository.
 - Changelists view: create / rename / delete / set active changelists and move
   changed files between them. This is plugin metadata only - it never runs
   `git add` or changes the index. Assignments persist in `workspaceState` and

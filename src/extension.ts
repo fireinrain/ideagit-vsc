@@ -70,6 +70,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     refreshCoordinator,
     logger,
     new ShelfStore(context.globalStorageUri.fsPath),
+    changelistService,
   );
   const branchService = new BranchService(registry, refreshCoordinator, logger);
   const fileHistory = new FileHistoryController(registry, logger);

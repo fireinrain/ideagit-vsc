@@ -118,6 +118,15 @@ export function assignPath(state: RepositoryChangelists, path: string, listId: s
   return { ...state, assignments };
 }
 
+/** Assigns several paths in one state update. */
+export function assignPaths(
+  state: RepositoryChangelists,
+  paths: readonly string[],
+  listId: string,
+): RepositoryChangelists {
+  return paths.reduce((current, path) => assignPath(current, path, listId), state);
+}
+
 /**
  * Keeps assignments across Git renames: the old path's changelist follows the
  * file to its new path. An existing assignment for the new path wins.

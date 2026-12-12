@@ -5,6 +5,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { ShelfStore, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
+import type { ChangelistService } from './changelistService';
 
 /**
  * Shelf workflow: a plugin-managed patch snapshot, deliberately different from
@@ -21,6 +22,7 @@ export class ShelfService implements vscode.Disposable {
     private readonly refresh: RefreshCoordinator,
     private readonly logger: Logger,
     private readonly store: ShelfStore,
+    private readonly changelists: ChangelistService,
   ) {}
 
   list(): Promise<ShelfEntry[]> {
@@ -96,8 +98,19 @@ export class ShelfService implements vscode.Disposable {
       return;
     }
     const patch = await this.store.readPatch(shelf);
+    const changelistState = this.changelists.get(shelf.repoId as RepositoryId);
+    const target = await vscode.window.showQuickPick(
+      changelistState.lists.map((list) => ({
+        label: list.name,
+        description: list.isDefault ? 'default' : list.id === changelistState.activeId ? 'active' : undefined,
+        list,
+      })),
+      { placeHolder: 'Assign the restored files to changelist' },
+    );
+    if (!target) return;
+
     const confirmation = await vscode.window.showWarningMessage(
-      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath}? The shelf is kept.`,
+      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath} and assign its files to '${target.list.name}'? The shelf is kept.`,
       { modal: true },
       'Apply',
     );
@@ -110,8 +123,10 @@ export class ShelfService implements vscode.Disposable {
       this.fail('Apply shelf failed (the shelf was kept)', error);
       return;
     }
+    // Metadata assignment only happens after a successful apply.
+    await this.changelists.assignFiles(shelf.repoId as RepositoryId, shelf.includedPaths, target.list.id);
     await this.refresh.refresh(repo.identity.repoId);
-    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied. It was kept.`);
+    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied to '${target.list.name}'. It was kept.`);
   }
 
   async preview(entry?: ShelfEntry): Promise<void> {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assignPath,
+  assignPaths,
   createChangelist,
   DEFAULT_CHANGELIST_ID,
   deleteChangelist,
@@ -75,5 +76,12 @@ describe('changelist state', () => {
     expect(stagedPathsOutsideChangelist(state, ['a.ts', 'b.ts'], 'cl-1')).toEqual(['b.ts']);
     expect(stagedPathsOutsideChangelist(state, ['a.ts'], DEFAULT_CHANGELIST_ID)).toEqual(['a.ts']);
     expect(stagedPathsOutsideChangelist(state, ['b.ts'], DEFAULT_CHANGELIST_ID)).toEqual([]);
+  });
+
+  it('assigns several paths at once', () => {
+    let state = createChangelist(emptyChangelists(NOW), 'Feature', 'cl-1', NOW);
+    state = assignPaths(state, ['a.ts', 'b.ts'], 'cl-1');
+    expect(listIdForPath(state, 'a.ts')).toBe('cl-1');
+    expect(listIdForPath(state, 'b.ts')).toBe('cl-1');
   });
 });
