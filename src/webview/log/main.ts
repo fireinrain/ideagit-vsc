@@ -1,0 +1,597 @@
+import './styles.css';
+import type { BranchItem, CommitListEntry, HostToWebview } from '../../protocol/messages';
+import type { DagRow } from '../../domain/commit/dagLayout';
+import type { LogFilter } from '../../domain/commit/logFilter';
+import { EMPTY_TREE_HASH } from '../../domain/commit/emptyTree';
+import { PROTOCOL_VERSION } from '../../protocol/messages';
+import { icon, initIcons } from '../shared/icons';
+
+declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
+
+const vscode = acquireVsCodeApi();
+
+const LANE_WIDTH = 12;
+const ROW_HEIGHT = 24;
+const NODE_RADIUS = 3.5;
+const LANE_COLORS = 8;
+
+interface FileEntry {
+  path: string;
+  status: string;
+  originalPath?: string;
+}
+
+interface State {
+  selectedRepoId?: string;
+  branches: BranchItem[];
+  commits: CommitListEntry[];
+  selectedHash?: string;
+  selectedParent?: string;
+  selectedFile?: string;
+  files: FileEntry[];
+  hasMore: boolean;
+  loading: boolean;
+}
+
+const state: State = {
+  branches: [],
+  commits: [],
+  files: [],
+  hasMore: false,
+  loading: false,
+};
+
+const repoSelect = required<HTMLSelectElement>('repo-select');
+const headLabel = required('head-label');
+const operationLabel = required('operation-label');
+const refreshButton = required<HTMLButtonElement>('refresh');
+const filterText = required<HTMLInputElement>('filter-text');
+const filterAuthor = required<HTMLInputElement>('filter-author');
+const filterBranch = required<HTMLSelectElement>('filter-branch');
+const filterClear = required<HTMLButtonElement>('filter-clear');
+const branchesList = required('branches');
+const commitList = required('commit-list');
+const listFooter = required('list-footer');
+const detailsMessage = required('details-message');
+const detailsMeta = required('details-meta');
+const parentSwitch = required('parent-switch');
+const filesList = required<HTMLUListElement>('files');
+const diffTitle = required('diff-title');
+const diffPreview = required<HTMLPreElement>('diff-preview');
+const openDiffButton = required<HTMLButtonElement>('open-diff');
+const statusLine = required('status');
+const commitMenu = required('commit-menu');
+
+initIcons();
+
+window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
+  const message = event.data;
+  switch (message.type) {
+    case 'init':
+      renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.branches);
+      break;
+    case 'log.page':
+      renderLogPage(message.payload.commits, message.payload.reset, message.payload.hasMore);
+      break;
+    case 'commit.details':
+      renderDetails(message.payload);
+      break;
+    case 'diff.preview':
+      renderDiff(message.payload);
+      break;
+    case 'repo.snapshot':
+      headLabel.textContent = message.payload.headLabel;
+      operationLabel.textContent = message.payload.operationLabel;
+      operationLabel.hidden = message.payload.operationLabel.length === 0;
+      setStatus(
+        `${message.payload.changes.index} staged · ${message.payload.changes.workingTree} unstaged · ${message.payload.changes.untracked} untracked · ${message.payload.changes.merge} conflicted`,
+      );
+      break;
+    case 'busy':
+      setBusy(message.payload.busy, message.payload.label);
+      break;
+    case 'error':
+      setStatus(message.payload.message, 'error');
+      break;
+  }
+});
+
+repoSelect.addEventListener('change', () => {
+  state.selectedRepoId = repoSelect.value;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'repo.select',
+    payload: { repoId: repoSelect.value },
+  });
+});
+
+refreshButton.addEventListener('click', () => {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'refresh',
+    repoId: state.selectedRepoId,
+    payload: {},
+  });
+});
+
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+const postFilter = (): void => {
+  const filter = currentFilter();
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'log.query',
+    repoId: state.selectedRepoId,
+    payload: { filter },
+  });
+};
+const applyFilterDebounced = (): void => {
+  if (filterTimer) clearTimeout(filterTimer);
+  filterTimer = setTimeout(postFilter, 300);
+};
+
+filterText.addEventListener('input', applyFilterDebounced);
+filterAuthor.addEventListener('input', applyFilterDebounced);
+filterBranch.addEventListener('change', postFilter);
+filterClear.addEventListener('click', () => {
+  filterText.value = '';
+  filterAuthor.value = '';
+  filterBranch.value = '';
+  renderBranches();
+  postFilter();
+});
+
+commitList.addEventListener('scroll', () => {
+  if (state.loading || !state.hasMore) return;
+  if (commitList.scrollTop + commitList.clientHeight >= commitList.scrollHeight - 200) {
+    state.loading = true;
+    vscode.postMessage({
+      v: PROTOCOL_VERSION,
+      requestId: nextId(),
+      type: 'log.loadMore',
+      repoId: state.selectedRepoId,
+      payload: {},
+    });
+  }
+});
+
+openDiffButton.addEventListener('click', () => {
+  if (!state.selectedHash || !state.selectedParent || !state.selectedFile) return;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'diff.open',
+    repoId: state.selectedRepoId,
+    payload: { hash: state.selectedHash, parentHash: state.selectedParent, path: state.selectedFile },
+  });
+});
+
+commitList.addEventListener('contextmenu', (event) => {
+  const row = (event.target as HTMLElement).closest<HTMLElement>('.commit-row');
+  const hash = row?.dataset['hash'];
+  if (!hash) return;
+  event.preventDefault();
+  openCommitMenu(hash, event.clientX, event.clientY);
+});
+
+document.addEventListener('click', (event) => {
+  if (!commitMenu.contains(event.target as Node)) closeCommitMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeCommitMenu();
+});
+window.addEventListener('blur', closeCommitMenu);
+
+interface MenuItem {
+  label: string;
+  action: 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase';
+}
+
+const MENU_ITEMS: MenuItem[] = [
+  { label: 'Copy Commit Hash', action: 'copyHash' },
+  { label: 'Checkout Revision', action: 'checkout' },
+  { label: 'New Branch from Commit…', action: 'createBranch' },
+  { label: 'Interactive Rebase from Here…', action: 'interactiveRebase' },
+];
+
+function openCommitMenu(hash: string, x: number, y: number): void {
+  commitMenu.replaceChildren();
+  for (const item of MENU_ITEMS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'context-menu-item';
+    button.setAttribute('role', 'menuitem');
+    button.textContent = item.label;
+    button.addEventListener('click', () => {
+      closeCommitMenu();
+      vscode.postMessage({
+        v: PROTOCOL_VERSION,
+        requestId: nextId(),
+        type: 'commit.action',
+        repoId: state.selectedRepoId,
+        payload: { hash, action: item.action },
+      });
+    });
+    commitMenu.append(button);
+  }
+  commitMenu.hidden = false;
+  const rect = commitMenu.getBoundingClientRect();
+  commitMenu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 4))}px`;
+  commitMenu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 4))}px`;
+}
+
+function closeCommitMenu(): void {
+  commitMenu.hidden = true;
+  commitMenu.replaceChildren();
+}
+
+function currentFilter(): LogFilter {
+  const filter: LogFilter = {};
+  if (filterText.value.trim()) filter.text = filterText.value.trim();
+  if (filterAuthor.value.trim()) filter.author = filterAuthor.value.trim();
+  if (filterBranch.value) filter.branch = filterBranch.value;
+  return filter;
+}
+
+function renderInit(
+  repos: { repoId: string; label: string; headLabel: string }[],
+  selectedRepoId: string | undefined,
+  branches: BranchItem[],
+): void {
+  if (selectedRepoId) state.selectedRepoId = selectedRepoId;
+  repoSelect.replaceChildren();
+  for (const repo of repos) {
+    const option = document.createElement('option');
+    option.value = repo.repoId;
+    option.textContent = repo.label;
+    if (repo.repoId === state.selectedRepoId) option.selected = true;
+    repoSelect.append(option);
+  }
+  const current = repos.find((repo) => repo.repoId === state.selectedRepoId);
+  headLabel.textContent = current?.headLabel ?? '';
+
+  state.branches = branches;
+  const previous = filterBranch.value;
+  filterBranch.replaceChildren();
+  const all = document.createElement('option');
+  all.value = '';
+  all.textContent = 'All branches';
+  filterBranch.append(all);
+  for (const branch of branches) {
+    if (branch.kind === 'head') continue;
+    const option = document.createElement('option');
+    option.value = branch.name;
+    option.textContent = branch.kind === 'remote' ? branch.name : branch.name;
+    if (branch.name === previous) option.selected = true;
+    filterBranch.append(option);
+  }
+  renderBranches();
+}
+
+function renderBranches(): void {
+  branchesList.replaceChildren();
+  const groups: { label: string; kind: BranchItem['kind'] }[] = [
+    { label: 'Local', kind: 'branch' },
+    { label: 'Remote', kind: 'remote' },
+    { label: 'Tags', kind: 'tag' },
+  ];
+  for (const group of groups) {
+    const items = state.branches.filter((branch) => branch.kind === group.kind);
+    if (items.length === 0) continue;
+    const title = document.createElement('div');
+    title.className = 'branch-group-title';
+    title.textContent = group.label;
+    branchesList.append(title);
+    for (const branch of items) {
+      const row = document.createElement('div');
+      row.className = 'branch-row';
+      if (branch.current) row.classList.add('current');
+      if (filterBranch.value === branch.name) row.classList.add('selected');
+      row.title = branch.current ? `${branch.name} (current) · click to filter` : `${branch.name} · click to filter`;
+      const branchIcon = icon(branch.kind === 'remote' ? 'fetch' : branch.kind === 'tag' ? 'tag' : 'branch');
+      const marker = document.createElement('span');
+      marker.className = 'branch-marker';
+      marker.textContent = branch.current ? '●' : '';
+      const name = document.createElement('span');
+      name.className = 'branch-name';
+      name.textContent = branch.name;
+      row.append(branchIcon, marker, name);
+      row.addEventListener('click', () => {
+        filterBranch.value = filterBranch.value === branch.name ? '' : branch.name;
+        renderBranches();
+        postFilter();
+      });
+      branchesList.append(row);
+    }
+  }
+}
+
+function renderLogPage(commits: CommitListEntry[], reset: boolean, hasMore: boolean): void {
+  state.hasMore = hasMore;
+  state.loading = false;
+  listFooter.hidden = !hasMore;
+  if (reset) {
+    state.commits = [];
+    commitList.replaceChildren();
+  }
+  state.commits.push(...commits);
+  for (const commit of commits) commitList.append(createCommitRow(commit));
+  if (reset && commits.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No commits match the current filter.';
+    commitList.append(empty);
+  }
+}
+
+function createCommitRow(commit: CommitListEntry): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'commit-row';
+  row.setAttribute('role', 'option');
+  row.tabIndex = 0;
+  row.dataset['hash'] = commit.hash;
+  row.title = `${commit.hash}\n${commit.subject}\n${commit.authorName}`;
+  row.addEventListener('click', () => selectCommit(commit));
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectCommit(commit);
+    } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault();
+      const rect = row.getBoundingClientRect();
+      openCommitMenu(commit.hash, rect.left + 24, rect.top + rect.height);
+    }
+  });
+
+  const dagCell = document.createElement('div');
+  dagCell.className = 'dag-cell';
+  dagCell.append(renderDag(commit.dag));
+  row.append(dagCell);
+
+  const subjectCell = document.createElement('div');
+  subjectCell.className = 'commit-subject-cell';
+  const subjectLine = document.createElement('div');
+  subjectLine.className = 'commit-subject';
+  for (const ref of commit.refs) {
+    const badge = document.createElement('span');
+    badge.className = `ref ref-${ref.kind}`;
+    badge.textContent = ref.name;
+    subjectLine.append(badge);
+  }
+  const subject = document.createElement('span');
+  subject.className = 'commit-subject-text';
+  subject.textContent = commit.subject;
+  subjectLine.append(subject);
+  const hashLine = document.createElement('div');
+  hashLine.className = 'commit-sub';
+  hashLine.textContent = commit.shortHash;
+  subjectCell.append(subjectLine, hashLine);
+  row.append(subjectCell);
+
+  const author = document.createElement('div');
+  author.className = 'commit-author';
+  author.textContent = commit.authorName;
+  row.append(author);
+
+  const date = document.createElement('div');
+  date.className = 'commit-date';
+  date.textContent = formatShortDate(commit.authorDate);
+  row.append(date);
+  return row;
+}
+
+function selectCommit(commit: CommitListEntry): void {
+  state.selectedHash = commit.hash;
+  state.selectedParent = commit.parents[0] ?? EMPTY_TREE_HASH;
+  state.selectedFile = undefined;
+  for (const row of commitList.querySelectorAll<HTMLElement>('.commit-row')) {
+    row.classList.toggle('selected', row.dataset['hash'] === commit.hash);
+  }
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'commit.select',
+    repoId: state.selectedRepoId,
+    payload: { hash: commit.hash },
+  });
+}
+
+function renderDetails(payload: Extract<HostToWebview, { type: 'commit.details' }>['payload']): void {
+  state.selectedHash = payload.hash;
+  state.selectedParent = payload.parentHash;
+  state.files = payload.files;
+  detailsMessage.textContent = payload.message;
+  const meta = [
+    payload.hash,
+    payload.authorName + (payload.authorEmail ? ` <${payload.authorEmail}>` : ''),
+    formatDate(payload.authorDate),
+  ];
+  detailsMeta.textContent = meta.join('\n');
+
+  parentSwitch.replaceChildren();
+  if (payload.parents.length > 1) {
+    parentSwitch.hidden = false;
+    const label = document.createElement('span');
+    label.className = 'parent-label';
+    label.append(icon('merge'), document.createTextNode('Diff against:'));
+    parentSwitch.append(label);
+    payload.parents.forEach((parent, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'parent-button';
+      button.textContent = index === 0 ? `parent 1 (${parent.slice(0, 8)})` : `parent ${index + 1} (${parent.slice(0, 8)})`;
+      if (parent === payload.parentHash) button.classList.add('active');
+      button.addEventListener('click', () => {
+        for (const other of parentSwitch.querySelectorAll('.parent-button')) other.classList.remove('active');
+        button.classList.add('active');
+        state.selectedParent = parent;
+        vscode.postMessage({
+          v: PROTOCOL_VERSION,
+          requestId: nextId(),
+          type: 'commit.select',
+          repoId: state.selectedRepoId,
+          payload: { hash: payload.hash, parentHash: parent },
+        });
+      });
+      parentSwitch.append(button);
+    });
+  } else {
+    parentSwitch.hidden = true;
+  }
+
+  renderFiles();
+  diffPreview.textContent = '';
+  diffTitle.textContent = 'Diff';
+  openDiffButton.disabled = true;
+}
+
+function renderFiles(): void {
+  filesList.replaceChildren();
+  for (const file of state.files) {
+    const item = document.createElement('li');
+    item.className = 'file-row';
+    if (file.path === state.selectedFile) item.classList.add('selected');
+    const badge = document.createElement('span');
+    badge.className = 'file-status';
+    badge.textContent = file.status;
+    const name = document.createElement('span');
+    name.className = 'file-path';
+    name.textContent = file.originalPath ? `${file.originalPath} → ${file.path}` : file.path;
+    item.append(badge, name);
+    item.addEventListener('click', () => {
+      state.selectedFile = file.path;
+      renderFiles();
+      if (!state.selectedHash || !state.selectedParent) return;
+      vscode.postMessage({
+        v: PROTOCOL_VERSION,
+        requestId: nextId(),
+        type: 'file.select',
+        repoId: state.selectedRepoId,
+        payload: { hash: state.selectedHash, parentHash: state.selectedParent, path: file.path },
+      });
+    });
+    filesList.append(item);
+  }
+}
+
+function renderDiff(payload: Extract<HostToWebview, { type: 'diff.preview' }>['payload']): void {
+  state.selectedFile = payload.path;
+  renderFiles();
+  diffTitle.textContent = payload.path;
+  if (payload.binary) {
+    diffPreview.textContent = 'Binary file: text preview is not available.';
+  } else if (!payload.patch) {
+    diffPreview.textContent = 'No textual changes for this file.';
+  } else {
+    diffPreview.textContent = payload.patch + (payload.truncated ? '\n\n… diff truncated …' : '');
+  }
+  openDiffButton.disabled = false;
+}
+
+function renderDag(row: DagRow): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const height = ROW_HEIGHT;
+  const laneCount = Math.max(row.laneCount, 1);
+  svg.setAttribute('width', String(laneCount * LANE_WIDTH + 4));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('class', 'dag');
+
+  const x = (lane: number): number => lane * LANE_WIDTH + 8;
+  const midY = height / 2;
+
+  for (const lane of row.incoming) {
+    if (lane === row.nodeLane) {
+      svg.append(dagLine(x(lane), 0, x(lane), midY, lane));
+    } else if (row.joins.includes(lane)) {
+      svg.append(dagPath(`M ${x(lane)} 0 Q ${x(lane)} ${midY} ${x(row.nodeLane)} ${midY}`, lane));
+    } else if (row.outgoing.includes(lane)) {
+      svg.append(dagLine(x(lane), 0, x(lane), height, lane));
+    }
+  }
+
+  for (const lane of row.edges) {
+    if (lane === row.nodeLane) {
+      svg.append(dagLine(x(row.nodeLane), midY, x(lane), height, lane));
+    } else {
+      svg.append(dagPath(`M ${x(row.nodeLane)} ${midY} Q ${x(lane)} ${midY} ${x(lane)} ${height}`, lane));
+    }
+  }
+
+  const node = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  node.setAttribute('cx', String(x(row.nodeLane)));
+  node.setAttribute('cy', String(midY));
+  node.setAttribute('r', String(NODE_RADIUS));
+  node.setAttribute('class', 'dag-node');
+  node.setAttribute('fill', laneColor(row.nodeLane));
+  svg.append(node);
+  return svg;
+}
+
+function dagLine(x1: number, y1: number, x2: number, y2: number, lane: number): SVGLineElement {
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', String(x1));
+  line.setAttribute('y1', String(y1));
+  line.setAttribute('x2', String(x2));
+  line.setAttribute('y2', String(y2));
+  line.setAttribute('stroke', laneColor(lane));
+  line.setAttribute('stroke-width', '1.5');
+  return line;
+}
+
+function dagPath(d: string, lane: number): SVGPathElement {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', laneColor(lane));
+  path.setAttribute('stroke-width', '1.5');
+  return path;
+}
+
+function laneColor(lane: number): string {
+  return `var(--lane-${lane % LANE_COLORS})`;
+}
+
+function setStatus(text: string, kind?: 'error'): void {
+  statusLine.textContent = text;
+  statusLine.classList.toggle('error', kind === 'error');
+}
+
+function setBusy(busy: boolean, label?: string): void {
+  if (busy) {
+    setStatus(label ?? 'Working…');
+    statusLine.classList.add('busy');
+  } else {
+    statusLine.classList.remove('busy');
+  }
+}
+
+function formatDate(ms: number): string {
+  if (!ms) return '';
+  return new Date(ms).toLocaleString();
+}
+
+function formatShortDate(ms: number): string {
+  if (!ms) return '';
+  const date = new Date(ms);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, {
+    year: sameYear ? undefined : 'numeric',
+    month: 'short',
+    day: '2-digit',
+  });
+}
+
+let requestSeq = 0;
+function nextId(): string {
+  return `web-${++requestSeq}`;
+}
+
+function required<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing webview element #${id}`);
+  return element as T;
+}
+
+vscode.postMessage({ v: PROTOCOL_VERSION, requestId: nextId(), type: 'ready', payload: {} });

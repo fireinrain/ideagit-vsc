@@ -1,0 +1,88 @@
+# IdeaGit for VS Code - feature completeness checklist
+# Legend: [ ] not implemented   [~] partial / limited   [x] done
+# Keep this file in sync when a limitation is removed or added.
+# Details: docs/limitations.md
+
+## Core / platform
+[x] Git CLI only (no dependency on the VS Code built-in Git extension)
+[x] GitRunner: argv arrays, Buffer output, timeout, cancellation, C locale, mutation queue
+[x] Repository discovery and stable id (commonGitDir:gitDir)
+[x] RepositorySnapshot with generation and debounced refresh
+[x] Change signals: common git dir watcher, editor save/file events, window focus, manual refresh
+[~] Working-tree edits made outside VS Code are not watched (picked up on focus/save/manual)
+[~] Settings are read at activation (pageSize, git.executable require a window reload)
+[~] Non-UTF-8 path bytes are decoded as UTF-8
+[~] No SourceControl provider integration (own views only)
+
+## Phase 1 - Git Log
+[x] Bottom-panel WebviewView with repository selector
+[x] Paged log loading with incremental DAG layout
+[x] Ref decorations (HEAD/branch/remote/tag)
+[x] Message / author / branch filters
+[~] Path / date / regex / hide-merge filters not exposed in the UI
+[~] No virtual scrolling (DOM grows with loaded pages)
+[x] Commit details and changed file list
+[x] Inline diff preview and open native diff
+[x] First-parent default for merges with a parent switcher
+[x] Commit context menu: copy hash, checkout revision, create branch
+[~] Checkout revision is a detached checkout; no undo
+[ ] Commit range comparison / compare commit with working tree
+[ ] Saved filters or log bookmarks
+
+## Phase 2 - Commit workbench
+[x] Staged / Unstaged / Untracked / Merge Conflicts groups
+[x] File-level Stage / Unstage with status preflight
+[x] Commit message and index-only Commit (failure keeps message and index)
+[x] Discard file changes (worktree/staged/untracked with confirmation; conflicts excluded)
+[~] No hunk/line-level staging
+[x] Amend (explicit history-rewrite warning; message pre-filled from HEAD)
+[~] No sign-off, GPG/SSH signing toggle or author override
+[~] No commit message history or commit.template support
+[~] Commit checks provider API (built-in index check; external providers registrable via the extension API; no language providers shipped)
+[~] No commit-and-push
+[~] Conflict "Mark Resolved" stages the file; no automatic non-conflicting block merge
+
+## Phase 3 - Branches / remotes
+[x] Fetch / Push / Pull (explicit pull strategy, never force, never auto-stash)
+[x] Upstream management (set/unset for local branches; Branches view shows the tracking ref)
+[x] Branch create/checkout/rename/delete UI (local branches; merged/current/worktree checks)
+[x] Merge / rebase commands from the UI (conflicts keep operation state and link to Continue/Skip/Abort)
+[ ] Force push (with lease) - intentionally not exposed
+[ ] fetch --prune - not exposed
+[ ] Multi-root batch operations
+
+## Phase 4 - Conflicts / advanced history
+[x] Operation detection (merge/rebase/cherry-pick/revert markers)
+[x] Continue / Abort / Skip (skip for rebase/cherry-pick/revert)
+[x] Open the native Merge Editor from conflicted files
+[~] Merge Editor is opened through an internal VS Code command (_open.mergeEditor)
+[~] Conflict diff/open uses an empty document for the "ours" side
+[~] Interactive rebase (QuickPick todo editor: pick/edit/squash/fixup/drop; no reword, no drag reorder)
+[~] File history / blame (history follows renames + revision↔working-tree diff; blame read-only view)
+[x] Compare two revisions (refs -> changed file list -> per-file native diff; binary files skipped)
+[~] Operation state is re-read from Git after reload; no dedicated persisted UI state
+
+## Phase 5 - Changelist / Shelf / Worktree
+[x] Stash list / create / apply / pop / drop
+[x] Worktree list / create / open in new window / remove (dirty check, no force)
+[~] Changelist metadata and file grouping (create/rename/delete/active/move persisted in workspaceState; no cross-window sync)
+[~] Shelf (patch store in globalStorageUri; apply keeps the shelf; no 3-way apply, no unshelve-to-changelist)
+[ ] Multi-window metadata consistency
+[ ] Worktree prune / lock / unlock
+[ ] Force worktree removal - intentionally not exposed
+
+## Phase 6 - Polish
+[ ] IDEA-style keybindings
+[ ] Context menus on all views
+[ ] Layout / splitter persistence
+[ ] Diagnostics command and sanitized log export
+[ ] Localization and accessibility audit
+[ ] GitHub / GitLab integration
+
+## Testing
+[x] Unit: parsers, DAG, protocol, filters, paths, errors, change groups
+[x] Integration: real temp repositories (status/log/refs/worktree/merge/rebase/stash/remotes/commit/stage)
+[x] Extension Host smoke test (activation + views open)
+[~] Webview interaction tests are not automated
+[~] Live remote test is opt-in (IDEAGIT_LIVE_REMOTE=1)
+[~] No performance test on a very large repository (100k+ commits)

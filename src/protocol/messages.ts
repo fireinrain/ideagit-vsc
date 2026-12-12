@@ -1,0 +1,299 @@
+/**
+ * Versioned webview message protocol.
+ *
+ * Every message carries a protocol version, a request id and (when it targets
+ * a repository) a repository id that the host resolves through its registry.
+ * The host never trusts a path or a raw git argument coming from the webview.
+ */
+import type { LogFilter } from '../domain/commit/logFilter';
+import type { DagRow } from '../domain/commit/dagLayout';
+import type { ChangeGroupId } from '../domain/status/changeGroups';
+
+export const PROTOCOL_VERSION = 1 as const;
+
+export interface RepoListItem {
+  repoId: string;
+  label: string;
+  rootPath: string;
+  headLabel: string;
+}
+
+export interface BranchItem {
+  name: string;
+  kind: 'head' | 'branch' | 'remote' | 'tag' | 'other';
+  current: boolean;
+}
+
+export interface CommitListEntry {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  authorName: string;
+  authorDate: number;
+  refs: { name: string; kind: string }[];
+  parents: string[];
+  dag: DagRow;
+}
+
+export interface FileListEntry {
+  path: string;
+  originalPath?: string;
+  status: string;
+}
+
+export interface Envelope<TType extends string, TPayload> {
+  v: typeof PROTOCOL_VERSION;
+  requestId: string;
+  type: TType;
+  repoId?: string;
+  payload: TPayload;
+}
+
+export type CommitAction = 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase';
+
+// ---------------------------------------------------------------------------
+// Webview -> Host
+// ---------------------------------------------------------------------------
+
+export type WebviewToHost =
+  | Envelope<'ready', Record<string, never>>
+  | Envelope<'repo.select', { repoId: string }>
+  | Envelope<'log.query', { filter: LogFilter }>
+  | Envelope<'log.loadMore', Record<string, never>>
+  | Envelope<'commit.select', { hash: string; parentHash?: string }>
+  | Envelope<'commit.action', { hash: string; action: CommitAction }>
+  | Envelope<'file.select', { hash: string; parentHash: string; path: string }>
+  | Envelope<'diff.open', { hash: string; parentHash: string; path: string }>
+  | Envelope<'refresh', Record<string, never>>;
+
+// ---------------------------------------------------------------------------
+// Host -> Webview
+// ---------------------------------------------------------------------------
+
+export type HostToWebview =
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; branches: BranchItem[] }>
+  | Envelope<'log.page', {
+      commits: CommitListEntry[];
+      offset: number;
+      hasMore: boolean;
+      generation: number;
+      filter: LogFilter;
+      reset: boolean;
+    }>
+  | Envelope<'commit.details', {
+      hash: string;
+      message: string;
+      authorName: string;
+      authorEmail?: string;
+      authorDate: number;
+      commitDate?: number;
+      parents: string[];
+      /** Parent used for the file list / diff preview. */
+      parentHash: string;
+      refs: { name: string; kind: string }[];
+      files: FileListEntry[];
+    }>
+  | Envelope<'diff.preview', { hash: string; parentHash: string; path: string; patch: string; binary: boolean; truncated: boolean }>
+  | Envelope<'repo.snapshot', { headLabel: string; operationLabel: string; changes: { index: number; workingTree: number; untracked: number; merge: number } }>
+  | Envelope<'busy', { busy: boolean; label?: string }>
+  | Envelope<'error', { message: string; detail?: string }>;
+
+const MAX_TEXT = 2_000;
+
+/** Runtime validation for anything the webview sends. Unknown shapes are rejected. */
+export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (raw['v'] !== PROTOCOL_VERSION) return undefined;
+  if (typeof raw['requestId'] !== 'string' || raw['requestId'].length === 0 || raw['requestId'].length > 100) {
+    return undefined;
+  }
+  const type = raw['type'];
+  if (typeof type !== 'string') return undefined;
+  const payload = isRecord(raw['payload']) ? raw['payload'] : {};
+  const repoId = typeof raw['repoId'] === 'string' ? raw['repoId'] : undefined;
+
+  const base = { v: PROTOCOL_VERSION, requestId: raw['requestId'], repoId };
+
+  switch (type) {
+    case 'ready':
+      return { ...base, type, payload: {} };
+    case 'repo.select': {
+      const selected = payload['repoId'];
+      if (typeof selected !== 'string' || selected.length === 0) return undefined;
+      return { ...base, type, payload: { repoId: selected.slice(0, MAX_TEXT) } };
+    }
+    case 'log.query': {
+      const filter = sanitizeFilter(payload['filter']);
+      return { ...base, type, payload: { filter } };
+    }
+    case 'log.loadMore':
+      return { ...base, type, payload: {} };
+    case 'refresh':
+      return { ...base, type, payload: {} };
+    case 'commit.select': {
+      const hash = readHash(payload['hash']);
+      if (!hash) return undefined;
+      const parentHash = readHash(payload['parentHash']);
+      return { ...base, type, payload: parentHash ? { hash, parentHash } : { hash } };
+    }
+    case 'commit.action': {
+      const hash = readHash(payload['hash']);
+      const action = payload['action'];
+      if (!hash) return undefined;
+      if (action !== 'copyHash' && action !== 'checkout' && action !== 'createBranch' && action !== 'interactiveRebase') {
+        return undefined;
+      }
+      return { ...base, type, payload: { hash, action } };
+    }
+    case 'file.select':
+    case 'diff.open': {
+      const hash = readHash(payload['hash']);
+      const parentHash = readHash(payload['parentHash']);
+      const path = readPath(payload['path']);
+      if (!hash || !parentHash || !path) return undefined;
+      return { ...base, type, payload: { hash, parentHash, path } };
+    }
+    default:
+      return undefined;
+  }
+}
+
+function sanitizeFilter(input: unknown): LogFilter {
+  if (!isRecord(input)) return {};
+  const out: LogFilter = {};
+  const text = readString(input['text'], 200);
+  if (text) out.text = text;
+  const branch = readString(input['branch'], 200);
+  if (branch) out.branch = branch;
+  const author = readString(input['author'], 100);
+  if (author) out.author = author;
+  const path = readString(input['path'], 500);
+  if (path) out.path = path;
+  if (input['hideMerges'] === true) out.hideMerges = true;
+  return out;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function readString(value: unknown, maxLength = MAX_TEXT): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLength) return undefined;
+  if (trimmed.includes('\0')) return undefined;
+  return trimmed;
+}
+
+/**
+ * Git object ids are hex. Rejecting anything else keeps the value safe to pass
+ * as a positional argument to git (and it is still passed as an argv element,
+ * never through a shell).
+ */
+export function readHash(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return /^[0-9a-f]{4,64}$/i.test(value) ? value : undefined;
+}
+
+export function readPath(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (value.length === 0 || value.length > 4096) return undefined;
+  if (value.includes('\0')) return undefined;
+  return value;
+}
+
+// ---------------------------------------------------------------------------
+// Commit view (separate webview in the IdeaGit view container)
+// ---------------------------------------------------------------------------
+
+export interface CommitFileItem {
+  path: string;
+  originalPath?: string;
+  status: string;
+}
+
+export type CommitWebviewToHost =
+  | Envelope<'ready', Record<string, never>>
+  | Envelope<'repo.select', { repoId: string }>
+  | Envelope<'file.select', { path: string; group: ChangeGroupId }>
+  | Envelope<'diff.open', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.stage', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.unstage', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.discard', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.merge', { path: string; group: ChangeGroupId }>
+  | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
+  | Envelope<'commit.execute', { message: string; amend?: boolean }>
+  | Envelope<'amend.prepare', Record<string, never>>
+  | Envelope<'refresh', Record<string, never>>;
+
+export type CommitHostToWebview =
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string }>
+  | Envelope<'changes', {
+      headLabel: string;
+      operationLabel: string;
+      staged: CommitFileItem[];
+      unstaged: CommitFileItem[];
+      untracked: CommitFileItem[];
+      conflicted: CommitFileItem[];
+    }>
+  | Envelope<'diff.preview', {
+      path: string;
+      group: ChangeGroupId;
+      patch: string;
+      binary: boolean;
+      truncated: boolean;
+    }>
+  | Envelope<'commit.result', { success: boolean; error?: string }>
+  | Envelope<'amend.message', { message: string }>
+  | Envelope<'busy', { busy: boolean; label?: string }>
+  | Envelope<'error', { message: string; detail?: string }>;
+
+export function isChangeGroupId(value: unknown): value is ChangeGroupId {
+  return value === 'staged' || value === 'unstaged' || value === 'untracked' || value === 'conflicted';
+}
+
+export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (raw['v'] !== PROTOCOL_VERSION) return undefined;
+  const requestId = raw['requestId'];
+  if (typeof requestId !== 'string' || requestId.length === 0 || requestId.length > 100) return undefined;
+  const type = raw['type'];
+  if (typeof type !== 'string') return undefined;
+  const payload = isRecord(raw['payload']) ? raw['payload'] : {};
+  const repoId = typeof raw['repoId'] === 'string' ? raw['repoId'] : undefined;
+  const base = { v: PROTOCOL_VERSION, requestId, repoId };
+
+  switch (type) {
+    case 'ready':
+      return { ...base, type, payload: {} };
+    case 'refresh':
+      return { ...base, type, payload: {} };
+    case 'repo.select': {
+      const selected = payload['repoId'];
+      if (typeof selected !== 'string' || selected.length === 0) return undefined;
+      return { ...base, type, payload: { repoId: selected.slice(0, MAX_TEXT) } };
+    }
+    case 'file.select':
+    case 'diff.open':
+    case 'file.stage':
+    case 'file.unstage':
+    case 'file.discard':
+    case 'file.merge':
+    case 'file.resolve': {
+      const path = readPath(payload['path']);
+      const group = payload['group'];
+      if (!path || !isChangeGroupId(group)) return undefined;
+      return { ...base, type, payload: { path, group } };
+    }
+    case 'commit.execute': {
+      const message = readString(payload['message'], 5000);
+      if (!message) return undefined;
+      const amend = payload['amend'] === true;
+      return { ...base, type, payload: amend ? { message, amend } : { message } };
+    }
+    case 'amend.prepare':
+      return { ...base, type, payload: {} };
+    default:
+      return undefined;
+  }
+}

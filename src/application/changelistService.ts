@@ -1,0 +1,199 @@
+import * as vscode from 'vscode';
+import { randomUUID } from 'node:crypto';
+import type { RepositoryId } from '../domain/repository/repositoryId';
+import {
+  assignPath,
+  createChangelist,
+  deleteChangelist,
+  ensureChangelists,
+  findList,
+  migrateRenamedPaths,
+  renameChangelist,
+  setActiveChangelist,
+  type ChangelistRecord,
+  type RepositoryChangelists,
+} from '../domain/changelist/changelistState';
+import type { FileChange } from '../domain/status/fileChange';
+import type { RepositoryRegistry } from './repositoryRegistry';
+import type { Logger } from '../common/logger';
+import { pickRepository } from './repositoryPicker';
+
+export interface ChangelistTarget {
+  repoId: RepositoryId;
+  listId: string;
+}
+
+/**
+ * Persists changelist metadata in workspaceState. Every operation is pure
+ * metadata: no Git command is executed by this service.
+ */
+export class ChangelistService implements vscode.Disposable {
+  private static readonly STORAGE_KEY = 'ideagit.changelists.v1';
+
+  private readonly store: Record<string, RepositoryChangelists>;
+  private readonly _onDidChange = new vscode.EventEmitter<void>();
+  readonly onDidChange = this._onDidChange.event;
+
+  constructor(
+    private readonly memento: vscode.Memento,
+    private readonly registry: RepositoryRegistry,
+    private readonly logger: Logger,
+  ) {
+    this.store = memento.get<Record<string, RepositoryChangelists>>(ChangelistService.STORAGE_KEY, {});
+  }
+
+  get(repoId: RepositoryId, now = Date.now()): RepositoryChangelists {
+    const normalized = ensureChangelists(this.store[repoId], now);
+    if (normalized !== this.store[repoId]) this.store[repoId] = normalized;
+    return normalized;
+  }
+
+  async create(candidate?: RepositoryId): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+    const name = await vscode.window.showInputBox({
+      title: 'New Changelist',
+      prompt: 'Changelist name',
+      ignoreFocusOut: true,
+      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+    });
+    if (!name) return;
+    const repoId = entry.identity.repoId;
+    try {
+      await this.update(repoId, createChangelist(this.get(repoId), name, `cl-${randomUUID()}`, Date.now()));
+    } catch (error) {
+      this.fail('Create changelist failed', error);
+    }
+  }
+
+  async rename(target?: ChangelistTarget): Promise<void> {
+    const picked = await this.pickList(target);
+    if (!picked) return;
+    const name = await vscode.window.showInputBox({
+      title: 'Rename Changelist',
+      value: picked.list.name,
+      ignoreFocusOut: true,
+      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+    });
+    if (!name) return;
+    try {
+      await this.update(picked.repoId, renameChangelist(this.get(picked.repoId), picked.list.id, name, Date.now()));
+    } catch (error) {
+      this.fail('Rename changelist failed', error);
+    }
+  }
+
+  async remove(target?: ChangelistTarget): Promise<void> {
+    const picked = await this.pickList(target);
+    if (!picked) return;
+    if (picked.list.isDefault) {
+      void vscode.window.showInformationMessage('The default changelist cannot be deleted.');
+      return;
+    }
+    const confirmation = await vscode.window.showWarningMessage(
+      `Delete changelist '${picked.list.name}'? Its files move to the default changelist.`,
+      { modal: true },
+      'Delete',
+    );
+    if (confirmation !== 'Delete') return;
+    try {
+      await this.update(picked.repoId, deleteChangelist(this.get(picked.repoId), picked.list.id, Date.now()));
+    } catch (error) {
+      this.fail('Delete changelist failed', error);
+    }
+  }
+
+  async setActive(target?: ChangelistTarget): Promise<void> {
+    const picked = await this.pickList(target);
+    if (!picked) return;
+    try {
+      await this.update(picked.repoId, setActiveChangelist(this.get(picked.repoId), picked.list.id));
+    } catch (error) {
+      this.fail('Set active changelist failed', error);
+    }
+  }
+
+  async moveFile(target?: { repoId: RepositoryId; path: string }): Promise<void> {
+    let repoId = target?.repoId;
+    let filePath = target?.path;
+    if (!repoId || !filePath) {
+      const entry = await pickRepository(this.registry);
+      if (!entry) return;
+      repoId = entry.identity.repoId;
+      const status = await entry.git.status();
+      const picked = await vscode.window.showQuickPick(
+        status.changes.map((change) => ({
+          label: change.path,
+          description: change.originalPath ? `renamed from ${change.originalPath}` : undefined,
+          path: change.path,
+        })),
+        { placeHolder: 'File to move' },
+      );
+      if (!picked) return;
+      filePath = picked.path;
+    }
+
+    const state = this.get(repoId);
+    const targetList = await vscode.window.showQuickPick(
+      state.lists.map((list) => ({
+        label: list.name,
+        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        list,
+      })),
+      { placeHolder: `Move ${filePath} to changelist` },
+    );
+    if (!targetList) return;
+    try {
+      await this.update(repoId, assignPath(state, filePath, targetList.list.id));
+    } catch (error) {
+      this.fail('Move file failed', error);
+    }
+  }
+
+  /** Migrates assignments when Git reports renames. Called by the tree on refresh. */
+  async syncAssignments(repoId: RepositoryId, changes: readonly FileChange[]): Promise<void> {
+    const renames = changes
+      .filter((change) => change.originalPath)
+      .map((change) => ({ from: change.originalPath as string, to: change.path }));
+    if (renames.length === 0) return;
+    const state = this.get(repoId);
+    const migrated = migrateRenamedPaths(state, renames);
+    if (migrated !== state) await this.update(repoId, migrated);
+  }
+
+  private async pickList(
+    target?: ChangelistTarget,
+  ): Promise<{ repoId: RepositoryId; list: ChangelistRecord } | undefined> {
+    if (target) {
+      const list = findList(this.get(target.repoId), target.listId);
+      return list ? { repoId: target.repoId, list } : undefined;
+    }
+    const entry = await pickRepository(this.registry);
+    if (!entry) return undefined;
+    const state = this.get(entry.identity.repoId);
+    const picked = await vscode.window.showQuickPick(
+      state.lists.map((list) => ({
+        label: list.name,
+        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        list,
+      })),
+      { placeHolder: 'Select changelist' },
+    );
+    return picked ? { repoId: entry.identity.repoId, list: picked.list } : undefined;
+  }
+
+  private async update(repoId: RepositoryId, state: RepositoryChangelists): Promise<void> {
+    this.store[repoId] = state;
+    await this.memento.update(ChangelistService.STORAGE_KEY, this.store);
+    this._onDidChange.fire();
+  }
+
+  private fail(title: string, error: unknown): void {
+    this.logger.error(title, error);
+    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  dispose(): void {
+    this._onDidChange.dispose();
+  }
+}

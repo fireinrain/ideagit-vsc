@@ -1,0 +1,352 @@
+import './styles.css';
+import { PROTOCOL_VERSION } from '../../protocol/messages';
+import type { CommitFileItem, CommitHostToWebview } from '../../protocol/messages';
+import type { ChangeGroupId } from '../../domain/status/changeGroups';
+import { icon, initIcons } from '../shared/icons';
+
+declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
+
+const vscode = acquireVsCodeApi();
+
+interface State {
+  selectedRepoId?: string;
+  items: Record<ChangeGroupId, CommitFileItem[]>;
+  selected?: { path: string; group: ChangeGroupId };
+  collapsed: Set<ChangeGroupId>;
+}
+
+const state: State = {
+  items: { staged: [], unstaged: [], untracked: [], conflicted: [] },
+  collapsed: new Set<ChangeGroupId>(),
+};
+
+const repoSelect = required<HTMLSelectElement>('repo-select');
+const headLabel = required('head-label');
+const operationLabel = required('operation-label');
+const refreshButton = required<HTMLButtonElement>('refresh');
+const changesContainer = required('changes');
+const diffTitle = required('diff-title');
+const diffPreview = required<HTMLPreElement>('diff-preview');
+const openDiffButton = required<HTMLButtonElement>('open-diff');
+const commitMessage = required<HTMLTextAreaElement>('commit-message');
+const commitButton = required<HTMLButtonElement>('commit-button');
+const amendCheckbox = required<HTMLInputElement>('amend-checkbox');
+const stagedCountLabel = required('staged-count');
+const statusLine = required('status');
+
+let stagedCount = 0;
+let committing = false;
+
+initIcons();
+
+window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) => {
+  const message = event.data;
+  switch (message.type) {
+    case 'init':
+      renderInit(message.payload.repos, message.payload.selectedRepoId);
+      break;
+    case 'changes':
+      renderChanges(message.payload);
+      break;
+    case 'diff.preview':
+      renderDiff(message.payload);
+      break;
+    case 'commit.result':
+      committing = false;
+      if (message.payload.success) {
+        commitMessage.value = '';
+        amendCheckbox.checked = false;
+        setStatus('Commit created.');
+      } else {
+        // Keep the message and the index intact on failure.
+        setStatus(message.payload.error ?? 'Commit failed.', 'error');
+      }
+      updateCommitButton();
+      break;
+    case 'amend.message':
+      commitMessage.value = message.payload.message;
+      updateCommitButton();
+      commitMessage.focus();
+      break;
+    case 'busy':
+      setBusy(message.payload.busy, message.payload.label);
+      break;
+    case 'error':
+      setStatus(message.payload.message, 'error');
+      break;
+  }
+});
+
+repoSelect.addEventListener('change', () => {
+  state.selectedRepoId = repoSelect.value;
+  state.selected = undefined;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'repo.select',
+    payload: { repoId: repoSelect.value },
+  });
+});
+
+refreshButton.addEventListener('click', () => {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'refresh',
+    repoId: state.selectedRepoId,
+    payload: {},
+  });
+});
+
+openDiffButton.addEventListener('click', () => {
+  if (!state.selected) return;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'diff.open',
+    repoId: state.selectedRepoId,
+    payload: { path: state.selected.path, group: state.selected.group },
+  });
+});
+
+commitMessage.addEventListener('input', updateCommitButton);
+amendCheckbox.addEventListener('change', () => {
+  updateCommitButton();
+  if (!amendCheckbox.checked) return;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'amend.prepare',
+    repoId: state.selectedRepoId,
+    payload: {},
+  });
+});
+commitMessage.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+    event.preventDefault();
+    postCommit();
+  }
+});
+commitButton.addEventListener('click', postCommit);
+
+function updateCommitButton(): void {
+  const hasContent = stagedCount > 0 || amendCheckbox.checked;
+  const canCommit = hasContent && commitMessage.value.trim().length > 0 && !committing;
+  commitButton.disabled = !canCommit;
+  commitButton.textContent = amendCheckbox.checked ? 'Amend' : 'Commit';
+  stagedCountLabel.textContent = stagedCount > 0 ? `${stagedCount} staged` : 'Nothing staged';
+}
+
+function postCommit(): void {
+  if (commitButton.disabled) return;
+  committing = true;
+  updateCommitButton();
+  const amend = amendCheckbox.checked;
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'commit.execute',
+    repoId: state.selectedRepoId,
+    payload: amend ? { message: commitMessage.value, amend: true } : { message: commitMessage.value },
+  });
+}
+
+const GROUPS: { id: ChangeGroupId; title: string; icon: string }[] = [
+  { id: 'conflicted', title: 'Merge Conflicts', icon: 'merge' },
+  { id: 'staged', title: 'Staged Changes', icon: 'commit' },
+  { id: 'unstaged', title: 'Unstaged Changes', icon: 'changes' },
+  { id: 'untracked', title: 'Untracked Files', icon: 'changes' },
+];
+
+function renderInit(repos: { repoId: string; label: string }[], selectedRepoId: string | undefined): void {
+  if (selectedRepoId) state.selectedRepoId = selectedRepoId;
+  repoSelect.replaceChildren();
+  for (const repo of repos) {
+    const option = document.createElement('option');
+    option.value = repo.repoId;
+    option.textContent = repo.label;
+    if (repo.repoId === state.selectedRepoId) option.selected = true;
+    repoSelect.append(option);
+  }
+}
+
+function renderChanges(payload: Extract<CommitHostToWebview, { type: 'changes' }>['payload']): void {
+  state.items = {
+    staged: payload.staged,
+    unstaged: payload.unstaged,
+    untracked: payload.untracked,
+    conflicted: payload.conflicted,
+  };
+  headLabel.textContent = payload.headLabel;
+  operationLabel.textContent = payload.operationLabel;
+  operationLabel.hidden = payload.operationLabel.length === 0;
+  stagedCount = payload.staged.length;
+  updateCommitButton();
+  renderGroups();
+}
+
+function renderGroups(): void {
+  changesContainer.replaceChildren();
+  let total = 0;
+  for (const group of GROUPS) {
+    const items = state.items[group.id];
+    total += items.length;
+    if (items.length === 0) continue;
+
+    const section = document.createElement('section');
+    section.className = 'change-group';
+
+    const collapsed = state.collapsed.has(group.id);
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'group-header';
+    header.setAttribute('aria-expanded', String(!collapsed));
+    header.append(icon(group.icon));
+    const title = document.createElement('span');
+    title.className = 'group-title';
+    title.textContent = group.title;
+    const count = document.createElement('span');
+    count.className = 'group-count';
+    count.textContent = String(items.length);
+    header.append(title, count);
+    header.addEventListener('click', () => {
+      if (collapsed) state.collapsed.delete(group.id);
+      else state.collapsed.add(group.id);
+      renderGroups();
+    });
+    section.append(header);
+
+    if (!collapsed) {
+      const list = document.createElement('ul');
+      list.className = 'change-list';
+      for (const item of items) list.append(createFileRow(item, group.id));
+      section.append(list);
+    }
+    changesContainer.append(section);
+  }
+
+  if (total === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No changes in the working tree.';
+    changesContainer.append(empty);
+  }
+}
+
+function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement {
+  const row = document.createElement('li');
+  row.className = 'file-row';
+  if (state.selected?.path === item.path && state.selected?.group === group) row.classList.add('selected');
+  row.title = item.originalPath ? `${item.originalPath} → ${item.path}` : item.path;
+
+  const badge = document.createElement('span');
+  badge.className = `file-status status-${item.status}`;
+  badge.textContent = item.status;
+
+  const name = document.createElement('span');
+  name.className = 'file-path';
+  name.textContent = item.originalPath ? `${item.originalPath} → ${item.path}` : item.path;
+
+  row.append(badge, name);
+
+  const actions = document.createElement('span');
+  actions.className = 'file-actions';
+  if (group === 'conflicted') {
+    actions.append(
+      makeAction('Merge', 'Open the VS Code merge editor', () => postChangeAction('file.merge', item.path, group)),
+      makeAction('Resolve', 'Stage the resolved file', () => postChangeAction('file.resolve', item.path, group)),
+    );
+  } else if (group === 'staged') {
+    actions.append(
+      makeAction('Unstage', 'Unstage this file (index → HEAD)', () => postChangeAction('file.unstage', item.path, group)),
+      makeAction('Discard', 'Discard all changes in this file', () => postChangeAction('file.discard', item.path, group)),
+    );
+  } else {
+    actions.append(
+      makeAction('Stage', 'Stage this file (worktree → index)', () => postChangeAction('file.stage', item.path, group)),
+      makeAction(
+        group === 'untracked' ? 'Delete' : 'Discard',
+        group === 'untracked' ? 'Delete this untracked file' : 'Discard working tree changes',
+        () => postChangeAction('file.discard', item.path, group),
+      ),
+    );
+  }
+  row.append(actions);
+
+  row.addEventListener('click', () => {
+    state.selected = { path: item.path, group };
+    renderGroups();
+    vscode.postMessage({
+      v: PROTOCOL_VERSION,
+      requestId: nextId(),
+      type: 'file.select',
+      repoId: state.selectedRepoId,
+      payload: { path: item.path, group },
+    });
+  });
+  return row;
+}
+
+function makeAction(label: string, title: string, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'file-action';
+  button.textContent = label;
+  button.title = title;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return button;
+}
+
+function postChangeAction(
+  type: 'file.stage' | 'file.unstage' | 'file.discard' | 'file.merge' | 'file.resolve',
+  path: string,
+  group: ChangeGroupId,
+): void {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type,
+    repoId: state.selectedRepoId,
+    payload: { path, group },
+  });
+}
+
+function renderDiff(payload: Extract<CommitHostToWebview, { type: 'diff.preview' }>['payload']): void {
+  state.selected = { path: payload.path, group: payload.group };
+  renderGroups();
+  diffTitle.textContent = payload.path;
+  if (payload.binary) diffPreview.textContent = 'Binary file: text preview is not available.';
+  else if (!payload.patch) diffPreview.textContent = 'No textual changes for this file.';
+  else diffPreview.textContent = payload.patch + (payload.truncated ? '\n\n… diff truncated …' : '');
+  openDiffButton.disabled = false;
+}
+
+function setStatus(text: string, kind?: 'error'): void {
+  statusLine.textContent = text;
+  statusLine.classList.toggle('error', kind === 'error');
+}
+
+function setBusy(busy: boolean, label?: string): void {
+  if (busy) {
+    setStatus(label ?? 'Working…');
+    statusLine.classList.add('busy');
+  } else {
+    statusLine.classList.remove('busy');
+  }
+}
+
+let requestSeq = 0;
+function nextId(): string {
+  return `commit-web-${++requestSeq}`;
+}
+
+function required<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing webview element #${id}`);
+  return element as T;
+}
+
+vscode.postMessage({ v: PROTOCOL_VERSION, requestId: nextId(), type: 'ready', payload: {} });

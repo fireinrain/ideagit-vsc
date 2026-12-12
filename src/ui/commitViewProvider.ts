@@ -1,0 +1,540 @@
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import {
+  PROTOCOL_VERSION,
+  parseCommitWebviewMessage,
+  type CommitFileItem,
+  type CommitHostToWebview,
+  type RepoListItem,
+} from '../protocol/messages';
+import type { RepositoryRegistry } from '../application/repositoryRegistry';
+import type { ChangesService, DiffParticipant } from '../application/changesService';
+import type { RefreshCoordinator } from '../application/refreshCoordinator';
+import type { Logger } from '../common/logger';
+import type { RepositoryId } from '../domain/repository/repositoryId';
+import { isRepositoryId } from '../domain/repository/repositoryId';
+import type { RepositorySnapshot } from '../domain/repository/repositorySnapshot';
+import { headLabel } from '../domain/repository/headState';
+import type { ChangeGroupId, GroupedChange } from '../domain/status/changeGroups';
+import { emptyDocumentUri } from './emptyContentProvider';
+import { gitBlobUri } from './gitBlobContentProvider';
+import type { CommitChecksService } from '../application/commitCheckRegistry';
+
+export interface CommitViewDeps {
+  registry: RepositoryRegistry;
+  changes: ChangesService;
+  refresh: RefreshCoordinator;
+  commitChecks: CommitChecksService;
+  logger: Logger;
+}
+
+type HostPayload<T extends CommitHostToWebview['type']> = Extract<CommitHostToWebview, { type: T }>['payload'];
+
+/**
+ * Read-only Commit workbench view (Phase 2, first slice): staged/unstaged/
+ * untracked/conflicted groups and per-file diff. Stage/Unstage come next.
+ */
+export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
+  static readonly viewId = 'ideagit.commit';
+
+  private view: vscode.WebviewView | undefined;
+  private ready = false;
+  private selectedRepoId: RepositoryId | undefined;
+  private requestedRepoId: RepositoryId | undefined;
+  private selectedFile: { path: string; group: ChangeGroupId } | undefined;
+  private requestSeq = 0;
+  private busyCount = 0;
+  private disposed = false;
+  private readonly disposables: vscode.Disposable[] = [];
+
+  constructor(
+    private readonly deps: CommitViewDeps,
+    private readonly extensionUri: vscode.Uri,
+  ) {
+    this.disposables.push(
+      this.deps.refresh.onDidSnapshot((snapshot) => void this.onSnapshot(snapshot)),
+      this.deps.registry.onDidChange(() => void this.sendInit()),
+    );
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    this.ready = false;
+    view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [
+        vscode.Uri.joinPath(this.extensionUri, 'media'),
+        vscode.Uri.joinPath(this.extensionUri, 'resources'),
+      ],
+    };
+    view.webview.html = renderHtml(view.webview, this.extensionUri);
+    view.webview.onDidReceiveMessage((raw: unknown) => void this.onMessage(raw), undefined, this.disposables);
+    view.onDidDispose(
+      () => {
+        this.view = undefined;
+        this.ready = false;
+      },
+      undefined,
+      this.disposables,
+    );
+  }
+
+  async show(repoId?: RepositoryId): Promise<void> {
+    if (repoId) this.requestedRepoId = repoId;
+    try {
+      await vscode.commands.executeCommand(`${CommitViewProvider.viewId}.focus`);
+    } catch (error) {
+      this.deps.logger.error('Failed to focus the Commit view', error);
+      return;
+    }
+    if (repoId && this.ready) await this.selectRepository(repoId);
+  }
+
+  refresh(): void {
+    if (this.ready) void this.sendChanges();
+  }
+
+  private nextRequestId(): string {
+    return `commit-${++this.requestSeq}`;
+  }
+
+  private send<T extends CommitHostToWebview['type']>(type: T, payload: HostPayload<T>, repoId?: string): void {
+    if (this.disposed || !this.view) return;
+    void this.view.webview.postMessage({
+      v: PROTOCOL_VERSION,
+      requestId: this.nextRequestId(),
+      type,
+      payload,
+      repoId,
+    });
+  }
+
+  private setBusy(busy: boolean, label?: string): void {
+    this.busyCount = Math.max(0, this.busyCount + (busy ? 1 : -1));
+    if (this.busyCount > 0 && label) this.send('busy', { busy: true, label });
+    else if (this.busyCount === 0) this.send('busy', { busy: false });
+  }
+
+  private async onMessage(raw: unknown): Promise<void> {
+    const message = parseCommitWebviewMessage(raw);
+    if (!message) {
+      this.deps.logger.warn('Rejected malformed commit webview message');
+      return;
+    }
+    try {
+      switch (message.type) {
+        case 'ready':
+          this.ready = true;
+          if (this.requestedRepoId) {
+            this.selectedRepoId = this.requestedRepoId;
+            this.requestedRepoId = undefined;
+          }
+          await this.sendInit();
+          await this.sendChanges();
+          break;
+        case 'repo.select':
+          await this.selectRepository(message.payload.repoId as RepositoryId);
+          break;
+        case 'file.select':
+          await this.preview(message.payload.path, message.payload.group);
+          break;
+        case 'diff.open':
+          await this.openDiff(message.payload.path, message.payload.group);
+          break;
+        case 'file.stage':
+          await this.applyFileAction(message.payload.path, message.payload.group, 'stage');
+          break;
+        case 'file.unstage':
+          await this.applyFileAction(message.payload.path, message.payload.group, 'unstage');
+          break;
+        case 'file.discard':
+          await this.discardFile(message.payload.path, message.payload.group);
+          break;
+        case 'file.merge':
+          await this.openMergeEditor(message.payload.path, message.payload.group);
+          break;
+        case 'file.resolve':
+          await this.markResolved(message.payload.path, message.payload.group);
+          break;
+        case 'commit.execute':
+          await this.commit(message.payload.message, message.payload.amend === true);
+          break;
+        case 'amend.prepare':
+          await this.sendAmendMessage();
+          break;
+        case 'refresh':
+          await this.sendChanges();
+          break;
+      }
+    } catch (error) {
+      this.deps.logger.error('Commit webview request failed', error);
+      this.send('error', { message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  private resolveRepoId(candidate?: string): RepositoryId | undefined {
+    if (!candidate) return this.selectedRepoId ?? this.deps.registry.first()?.identity.repoId;
+    if (!isRepositoryId(candidate)) return undefined;
+    return this.deps.registry.get(candidate)?.identity.repoId;
+  }
+
+  private async selectRepository(repoId: RepositoryId): Promise<void> {
+    const resolved = this.resolveRepoId(repoId);
+    if (!resolved) {
+      this.send('error', { message: 'Unknown repository.' });
+      return;
+    }
+    this.selectedRepoId = resolved;
+    this.selectedFile = undefined;
+    await this.sendInit();
+    await this.sendChanges();
+  }
+
+  private async sendInit(): Promise<void> {
+    if (!this.ready) return;
+    const repos: RepoListItem[] = this.deps.registry.all().map((entry) => {
+      const snapshot = this.deps.refresh.getSnapshot(entry.identity.repoId);
+      return {
+        repoId: entry.identity.repoId,
+        label: path.basename(entry.identity.rootPath) || entry.identity.rootPath,
+        rootPath: entry.identity.rootPath,
+        headLabel: snapshot && snapshot.head.kind !== 'unknown' ? headLabel(snapshot.head) : '',
+      };
+    });
+    const payload: HostPayload<'init'> = { repos };
+    if (this.selectedRepoId) payload.selectedRepoId = this.selectedRepoId;
+    this.send('init', payload, this.selectedRepoId);
+  }
+
+  private async sendChanges(): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) {
+      this.send('error', { message: 'No Git repository available.' });
+      return;
+    }
+    this.selectedRepoId = repoId;
+    this.setBusy(true, 'Loading changes…');
+    try {
+      const snapshot = await this.deps.changes.getChanges(repoId);
+      if (!snapshot) return;
+      const payload: HostPayload<'changes'> = {
+        headLabel: snapshot.headLabel,
+        operationLabel: snapshot.operationLabel,
+        staged: toItems(snapshot.groups.staged),
+        unstaged: toItems(snapshot.groups.unstaged),
+        untracked: toItems(snapshot.groups.untracked),
+        conflicted: toItems(snapshot.groups.conflicted),
+      };
+      this.send('changes', payload, repoId);
+
+      const all = [
+        ...snapshot.groups.conflicted,
+        ...snapshot.groups.staged,
+        ...snapshot.groups.unstaged,
+        ...snapshot.groups.untracked,
+      ];
+      // Keep the selection on the same file even when it moves between
+      // groups (e.g. unstaged -> staged).
+      const match = this.selectedFile ? all.find((item) => item.path === this.selectedFile?.path) : undefined;
+      this.selectedFile = match ? { path: match.path, group: match.group } : undefined;
+      const target = this.selectedFile ?? (all[0] ? { path: all[0].path, group: all[0].group } : undefined);
+      if (target) {
+        this.selectedFile = { path: target.path, group: target.group };
+        await this.preview(target.path, target.group);
+      }
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async preview(filePath: string, group: ChangeGroupId): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    this.setBusy(true, 'Loading diff…');
+    try {
+      const diff = await this.deps.changes.getDiff(repoId, filePath, group);
+      if (!diff) return;
+      this.selectedFile = { path: diff.path, group };
+      this.send(
+        'diff.preview',
+        {
+          path: diff.path,
+          group,
+          patch: diff.patch,
+          binary: diff.binary,
+          truncated: diff.truncated,
+        },
+        repoId,
+      );
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async applyFileAction(filePath: string, group: ChangeGroupId, action: 'stage' | 'unstage'): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    this.setBusy(true, action === 'stage' ? 'Staging file…' : 'Unstaging file…');
+    try {
+      const changed =
+        action === 'stage'
+          ? await this.deps.changes.stageFile(repoId, filePath, group)
+          : await this.deps.changes.unstageFile(repoId, filePath, group);
+      if (changed) {
+        await this.deps.refresh.refresh(repoId);
+        await this.sendChanges();
+      }
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async commit(message: string, amend: boolean): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    if (amend) {
+      const answer = await vscode.window.showWarningMessage(
+        "Amend the last commit? Its hash will change; already pushed history would need a force push.",
+        { modal: true },
+        'Amend',
+      );
+      if (answer !== 'Amend') {
+        this.send('commit.result', { success: false, error: 'Amend cancelled.' }, repoId);
+        return;
+      }
+    }
+    this.setBusy(true, amend ? 'Amending…' : 'Committing…');
+    try {
+      const snapshot = await this.deps.changes.getChanges(repoId);
+      if (!snapshot) return;
+      const checks = await this.deps.commitChecks.run({ repoId, message, groups: snapshot.groups, amend });
+      const failures = checks.filter((check) => check.severity === 'failure');
+      if (failures.length > 0) {
+        const summary = failures.map((failure) => failure.title).join('; ');
+        this.send('commit.result', { success: false, error: `Commit checks failed: ${summary}` }, repoId);
+        void vscode.window.showErrorMessage(`Commit blocked by checks: ${summary}`);
+        return;
+      }
+      const warnings = checks.filter((check) => check.severity === 'warning');
+      if (warnings.length > 0) {
+        const answer = await vscode.window.showWarningMessage(
+          `Commit checks reported warnings: ${warnings.map((warning) => warning.title).join('; ')}`,
+          { modal: true },
+          'Commit Anyway',
+        );
+        if (answer !== 'Commit Anyway') {
+          this.send('commit.result', { success: false, error: 'Commit cancelled by checks.' }, repoId);
+          return;
+        }
+      }
+
+      const result = await this.deps.changes.commit(repoId, message, amend);
+      this.send('commit.result', result.ok ? { success: true } : { success: false, error: result.error }, repoId);
+      if (!result.ok) {
+        void vscode.window.showErrorMessage(`Commit failed: ${result.error}`);
+        return;
+      }
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async sendAmendMessage(): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return;
+    const head = await entry.git.headCommit();
+    if (!head) {
+      this.send('error', { message: 'Nothing to amend: the repository has no commits.' }, repoId);
+      return;
+    }
+    const commit = await entry.git.showCommit(head);
+    this.send('amend.message', { message: commit?.message ?? '' }, repoId);
+  }
+
+  private async discardFile(filePath: string, group: ChangeGroupId): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const label =
+      group === 'untracked'
+        ? `Delete untracked file '${filePath}'? This cannot be undone.`
+        : group === 'staged'
+          ? `Discard all changes (staged and unstaged) in '${filePath}'? This cannot be undone.`
+          : `Discard working tree changes in '${filePath}'? This cannot be undone.`;
+    const answer = await vscode.window.showWarningMessage(label, { modal: true }, 'Discard');
+    if (answer !== 'Discard') return;
+
+    this.setBusy(true, 'Discarding changes…');
+    try {
+      const changed = await this.deps.changes.discardFile(repoId, filePath, group);
+      if (!changed) return;
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async markResolved(filePath: string, group: ChangeGroupId): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    if (group !== 'conflicted') {
+      this.send('error', { message: 'Only conflicted files can be marked resolved.' }, repoId);
+      return;
+    }
+    this.setBusy(true, 'Marking resolved…');
+    try {
+      const resolved = await this.deps.changes.markResolved(repoId, filePath);
+      if (!resolved) return;
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async openMergeEditor(filePath: string, group: ChangeGroupId): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return;
+    if (group !== 'conflicted') {
+      this.send('error', { message: 'Only conflicted files can be opened in the merge editor.' }, repoId);
+      return;
+    }
+    const stages = await this.deps.changes.getConflictStages(repoId, filePath);
+    if (!stages) {
+      this.send('error', { message: 'File is not a conflicted change.' }, repoId);
+      return;
+    }
+    const rootUri = vscode.Uri.file(entry.identity.rootPath);
+    const baseUri = stages.base ? gitBlobUri(rootUri, repoId, 'BASE', stages.path) : emptyDocumentUri();
+    const oursUri = stages.ours ? gitBlobUri(rootUri, repoId, 'OURS', stages.path) : emptyDocumentUri();
+    const theirsUri = stages.theirs ? gitBlobUri(rootUri, repoId, 'THEIRS', stages.path) : emptyDocumentUri();
+    const outputUri = vscode.Uri.joinPath(rootUri, stages.path);
+    try {
+      // Internal workbench command; verified against VS Code 1.149.0.
+      await vscode.commands.executeCommand('_open.mergeEditor', {
+        base: baseUri,
+        input1: { uri: oursUri, title: 'Current (ours)' },
+        input2: { uri: theirsUri, title: 'Incoming (theirs)' },
+        output: outputUri,
+      });
+    } catch (error) {
+      this.deps.logger.error('Failed to open the merge editor', error);
+      void vscode.window.showErrorMessage(
+        'Could not open the VS Code merge editor. Open the conflicted file manually and resolve it.',
+      );
+    }
+  }
+
+  private async openDiff(filePath: string, group: ChangeGroupId): Promise<void> {    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const sides = await this.deps.changes.resolveDiff(repoId, filePath, group);
+    if (!sides) {
+      this.send('error', { message: 'File is not part of the selected change group.' }, repoId);
+      return;
+    }
+    await vscode.commands.executeCommand(
+      'vscode.diff',
+      this.toUri(repoId, sides.left),
+      this.toUri(repoId, sides.right),
+      sides.title,
+      { preview: true },
+    );
+  }
+
+  private toUri(repoId: RepositoryId, participant: DiffParticipant): vscode.Uri {
+    if (participant.kind === 'empty') return emptyDocumentUri();
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return emptyDocumentUri();
+    const rootUri = vscode.Uri.file(entry.identity.rootPath);
+    if (participant.kind === 'working') return vscode.Uri.joinPath(rootUri, participant.path);
+    return gitBlobUri(rootUri, repoId, participant.source, participant.path);
+  }
+
+  private async onSnapshot(snapshot: RepositorySnapshot): Promise<void> {
+    if (snapshot.repoId !== this.selectedRepoId || !this.ready) return;
+    await this.sendChanges();
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const disposable of this.disposables) disposable.dispose();
+  }
+}
+
+function toItems(items: readonly GroupedChange[]): CommitFileItem[] {
+  return items.map((item) => {
+    const entry: CommitFileItem = { path: item.path, status: item.status };
+    if (item.originalPath) entry.originalPath = item.originalPath;
+    return entry;
+  });
+}
+
+function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
+  const nonce = randomBytes(16).toString('base64');
+  const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'commit.css'));
+  const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'commit.js'));
+  const iconBaseUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'resources', 'icons'));
+  const csp = [
+    "default-src 'none'",
+    `img-src ${webview.cspSource} data:`,
+    `style-src ${webview.cspSource}`,
+    `font-src ${webview.cspSource}`,
+    `script-src 'nonce-${nonce}'`,
+  ].join('; ');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="${csp}">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="${styleUri}">
+  <title>Commit</title>
+</head>
+<body data-icon-base="${iconBaseUri}">
+  <div class="app">
+    <header class="toolbar">
+      <select id="repo-select" aria-label="Repository"></select>
+      <span id="head-label" class="branch-chip"></span>
+      <span id="operation-label" class="operation-chip" hidden></span>
+      <span class="spacer"></span>
+      <button id="refresh" class="icon-button" data-icon-name="refresh" title="Refresh" aria-label="Refresh"></button>
+    </header>
+    <main class="body">
+      <section class="changes-pane">
+        <div id="changes" class="changes"></div>
+      </section>
+      <section class="diff-pane">
+        <div class="pane-title">
+          <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>
+          <button id="open-diff" class="secondary" type="button" disabled>Open Diff</button>
+        </div>
+        <pre id="diff-preview" class="diff-preview"></pre>
+      </section>
+    </main>
+    <div class="commit-box">
+      <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
+      <div class="commit-actions">
+        <label class="amend-label"><input id="amend-checkbox" type="checkbox"> Amend</label>
+        <span id="staged-count" class="staged-count">Nothing staged</span>
+        <button id="commit-button" type="button" disabled>Commit</button>
+      </div>
+    </div>
+    <footer id="status" class="status" aria-live="polite"></footer>
+  </div>
+  <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>`;
+}

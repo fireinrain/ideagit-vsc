@@ -1,0 +1,166 @@
+import * as vscode from 'vscode';
+import type { RepositoryId } from '../domain/repository/repositoryId';
+import type { RepositoryRegistry } from './repositoryRegistry';
+import type { RefreshCoordinator } from './refreshCoordinator';
+import type { Logger } from '../common/logger';
+import { ShelfStore, type ShelfEntry } from '../persistence/shelfStore';
+import { pickRepository } from './repositoryPicker';
+
+/**
+ * Shelf workflow: a plugin-managed patch snapshot, deliberately different from
+ * Git stash. Creating a shelf never touches the working tree or index. Applying
+ * a shelf only applies the patch to the working tree and always keeps the
+ * shelf, even when the apply fails.
+ */
+export class ShelfService implements vscode.Disposable {
+  private readonly _onDidChange = new vscode.EventEmitter<void>();
+  readonly onDidChange = this._onDidChange.event;
+
+  constructor(
+    private readonly registry: RepositoryRegistry,
+    private readonly refresh: RefreshCoordinator,
+    private readonly logger: Logger,
+    private readonly store: ShelfStore,
+  ) {}
+
+  list(): Promise<ShelfEntry[]> {
+    return this.store.list();
+  }
+
+  async create(candidate?: RepositoryId): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+
+    const baseCommit = await entry.git.headCommit();
+    if (!baseCommit) {
+      void vscode.window.showInformationMessage('Shelf requires at least one commit in the repository.');
+      return;
+    }
+
+    const status = await entry.git.status();
+    const candidates = status.changes.filter(
+      (change) => !change.untracked && !change.ignored && !change.conflicted,
+    );
+    if (candidates.length === 0) {
+      void vscode.window.showInformationMessage(
+        'No tracked changes to shelve. Untracked and conflicted files are not supported yet.',
+      );
+      return;
+    }
+
+    const picked = await vscode.window.showQuickPick(
+      candidates.map((change) => ({
+        label: change.path,
+        description: change.originalPath ? `renamed from ${change.originalPath}` : undefined,
+        path: change.path,
+      })),
+      { canPickMany: true, placeHolder: 'Files to shelve' },
+    );
+    if (!picked || picked.length === 0) return;
+    const paths = [...new Set(picked.map((item) => item.path))];
+
+    const title = await vscode.window.showInputBox({
+      title: 'Shelf name',
+      value: `Shelf ${new Date().toLocaleString()}`,
+      ignoreFocusOut: true,
+      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+    });
+    if (!title) return;
+
+    const patch = await entry.git.diffAgainstHead(paths);
+    if (!patch.trim()) {
+      void vscode.window.showInformationMessage('The selected files have no changes against HEAD.');
+      return;
+    }
+    const hasBinary = patch.includes('GIT binary patch');
+    const metadata = await this.store.create({
+      title: title.trim(),
+      repoId: entry.identity.repoId,
+      repositoryRoot: entry.identity.rootPath,
+      baseCommit,
+      includedPaths: paths,
+      patch,
+      hasBinary,
+      ...(status.branch.head && status.branch.head !== '(detached)' ? { branch: status.branch.head } : {}),
+    });
+    this._onDidChange.fire();
+    vscode.window.setStatusBarMessage(`Shelf '${metadata.title}' created`, 3000);
+  }
+
+  async apply(entry?: ShelfEntry): Promise<void> {
+    const shelf = await this.pickShelf(entry);
+    if (!shelf) return;
+    const repo = this.registry.get(shelf.repoId as RepositoryId);
+    if (!repo) {
+      void vscode.window.showErrorMessage('The repository for this shelf is not open in this workspace.');
+      return;
+    }
+    const patch = await this.store.readPatch(shelf);
+    const confirmation = await vscode.window.showWarningMessage(
+      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath}? The shelf is kept.`,
+      { modal: true },
+      'Apply',
+    );
+    if (confirmation !== 'Apply') return;
+
+    try {
+      await repo.git.applyPatch(patch);
+    } catch (error) {
+      // The shelf is never deleted on failure.
+      this.fail('Apply shelf failed (the shelf was kept)', error);
+      return;
+    }
+    await this.refresh.refresh(repo.identity.repoId);
+    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied. It was kept.`);
+  }
+
+  async preview(entry?: ShelfEntry): Promise<void> {
+    const shelf = await this.pickShelf(entry);
+    if (!shelf) return;
+    const patch = await this.store.readPatch(shelf);
+    const document = await vscode.workspace.openTextDocument({ language: 'diff', content: patch });
+    await vscode.window.showTextDocument(document, { preview: true });
+  }
+
+  async remove(entry?: ShelfEntry): Promise<void> {
+    const shelf = await this.pickShelf(entry);
+    if (!shelf) return;
+    const confirmation = await vscode.window.showWarningMessage(
+      `Delete shelf '${shelf.title}'? This cannot be undone.`,
+      { modal: true },
+      'Delete',
+    );
+    if (confirmation !== 'Delete') return;
+    await this.store.delete(shelf);
+    this._onDidChange.fire();
+    vscode.window.setStatusBarMessage('Shelf deleted', 3000);
+  }
+
+  private async pickShelf(entry?: ShelfEntry): Promise<ShelfEntry | undefined> {
+    if (entry) return entry;
+    const all = await this.store.list();
+    if (all.length === 0) {
+      void vscode.window.showInformationMessage('No shelves.');
+      return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+      all.map((shelf) => ({
+        label: shelf.title,
+        description: `${shelf.includedPaths.length} file(s)`,
+        detail: shelf.repositoryRoot,
+        shelf,
+      })),
+      { placeHolder: 'Select shelf' },
+    );
+    return picked?.shelf;
+  }
+
+  private fail(title: string, error: unknown): void {
+    this.logger.error(title, error);
+    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  dispose(): void {
+    this._onDidChange.dispose();
+  }
+}

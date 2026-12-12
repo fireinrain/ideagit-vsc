@@ -1,0 +1,97 @@
+import * as vscode from 'vscode';
+import { detectRepositoryKind, resolveRepositoryIdentity } from '../git/identity';
+import { GitRepository } from '../git/gitRepository';
+import { makeRepositoryId, type RepositoryId } from '../domain/repository/repositoryId';
+import type { RepositoryIdentity } from '../git/repositoryIdentity';
+import type { GitRunner } from '../git/gitRunner';
+import type { Logger } from '../common/logger';
+import { isPathInside } from '../common/pathSafety';
+
+export interface RegisteredRepository {
+  identity: RepositoryIdentity;
+  git: GitRepository;
+}
+
+/**
+ * Discovers Git repositories from the workspace folders using Git itself
+ * (`rev-parse`), without the built-in Git extension. Repository ids are stable
+ * and the webview only ever receives ids, never paths it can choose.
+ */
+export class RepositoryRegistry implements vscode.Disposable {
+  private readonly entries = new Map<RepositoryId, RegisteredRepository>();
+  private readonly disposables: vscode.Disposable[] = [];
+  private readonly _onDidChange = new vscode.EventEmitter<void>();
+  readonly onDidChange = this._onDidChange.event;
+
+  constructor(
+    private readonly runner: GitRunner,
+    private readonly logger: Logger,
+  ) {}
+
+  async initialize(): Promise<void> {
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      await this.discover(folder.uri.fsPath);
+    }
+    this.disposables.push(
+      vscode.workspace.onDidChangeWorkspaceFolders((event) => {
+        for (const folder of event.added) void this.discover(folder.uri.fsPath);
+        for (const folder of event.removed) this.unregisterRoot(folder.uri.fsPath);
+      }),
+    );
+  }
+
+  async discover(startPath: string): Promise<void> {
+    try {
+      const resolved = await resolveRepositoryIdentity(this.runner, startPath);
+      const kind = await detectRepositoryKind(this.runner, resolved);
+      const repoId = makeRepositoryId(resolved.commonGitDir, resolved.gitDir);
+      if (this.entries.has(repoId)) return;
+      const identity: RepositoryIdentity = { ...resolved, repoId, kind };
+      this.entries.set(repoId, { identity, git: new GitRepository(identity, this.runner) });
+      this.logger.info(`Registered repository ${repoId} (${kind}) at ${resolved.rootPath}`);
+      this._onDidChange.fire();
+    } catch (error) {
+      this.logger.debug(
+        `No Git repository at ${startPath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  private unregisterRoot(rootPath: string): void {
+    for (const [repoId, entry] of this.entries) {
+      if (entry.identity.rootPath === rootPath) {
+        this.entries.delete(repoId);
+        this.logger.info(`Unregistered repository ${repoId}`);
+        this._onDidChange.fire();
+        return;
+      }
+    }
+  }
+
+  get(repoId: RepositoryId): RegisteredRepository | undefined {
+    return this.entries.get(repoId);
+  }
+
+  all(): RegisteredRepository[] {
+    return [...this.entries.values()];
+  }
+
+  first(): RegisteredRepository | undefined {
+    return this.entries.values().next().value as RegisteredRepository | undefined;
+  }
+
+  /** Finds the repository containing an absolute file path. */
+  findForPath(filePath: string): RegisteredRepository | undefined {
+    let best: RegisteredRepository | undefined;
+    for (const entry of this.entries.values()) {
+      if (!isPathInside(entry.identity.rootPath, filePath)) continue;
+      if (!best || entry.identity.rootPath.length > best.identity.rootPath.length) best = entry;
+    }
+    return best;
+  }
+
+  dispose(): void {
+    for (const disposable of this.disposables) disposable.dispose();
+    this._onDidChange.dispose();
+  }
+}

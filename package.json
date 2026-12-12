@@ -1,0 +1,729 @@
+{
+  "name": "ideagit-vscode",
+  "displayName": "IdeaGit for VS Code",
+  "description": "IntelliJ IDEA-style Git workflow workbench for VS Code: Git Log graph, commit details, diff preview and more.",
+  "version": "0.1.0",
+  "publisher": "ideagit",
+  "private": true,
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "log",
+    "graph",
+    "idea",
+    "workflow"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:ideagit.repositories",
+    "onCommand:ideagit.openLog"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ideagit",
+          "title": "IdeaGit",
+          "icon": "resources/icons/git.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "ideagitPanel",
+          "title": "IdeaGit",
+          "icon": "resources/icons/git.svg"
+        }
+      ]
+    },
+    "views": {
+      "ideagit": [
+        {
+          "id": "ideagit.repositories",
+          "name": "Repositories"
+        },
+        {
+          "id": "ideagit.branches",
+          "name": "Branches"
+        },
+        {
+          "type": "webview",
+          "id": "ideagit.commit",
+          "name": "Commit"
+        },
+        {
+          "id": "ideagit.stashes",
+          "name": "Stashes"
+        },
+        {
+          "id": "ideagit.worktrees",
+          "name": "Worktrees"
+        },
+        {
+          "id": "ideagit.changelists",
+          "name": "Changelists"
+        },
+        {
+          "id": "ideagit.shelves",
+          "name": "Shelves"
+        }
+      ],
+      "ideagitPanel": [
+        {
+          "type": "webview",
+          "id": "ideagit.log",
+          "name": "Git Log"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "ideagit.openLog",
+        "title": "Open Git Log",
+        "category": "IdeaGit"
+      },
+      {
+        "command": "ideagit.refreshRepository",
+        "title": "Refresh Repository",
+        "category": "IdeaGit",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ideagit.openCommit",
+        "title": "Open Commit Workbench",
+        "category": "IdeaGit"
+      },
+      {
+        "command": "ideagit.fetch",
+        "title": "Fetch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/fetch.svg",
+          "dark": "resources/icons/fetch_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.push",
+        "title": "Push",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/push.svg",
+          "dark": "resources/icons/push_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.pull",
+        "title": "Pull",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/update.svg",
+          "dark": "resources/icons/update_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.continueOperation",
+        "title": "Continue Operation",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/commit.svg",
+          "dark": "resources/icons/commit_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.abortOperation",
+        "title": "Abort Operation",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/abort.svg",
+          "dark": "resources/icons/abort_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.skipOperation",
+        "title": "Skip Operation",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowRight.svg",
+          "dark": "resources/icons/arrowRight_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.stash.create",
+        "title": "Create Stash",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/shelve.svg",
+          "dark": "resources/icons/shelve_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.stash.apply",
+        "title": "Apply Stash",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/unshelve.svg",
+          "dark": "resources/icons/unshelve_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.stash.pop",
+        "title": "Pop Stash",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowRight.svg",
+          "dark": "resources/icons/arrowRight_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.stash.drop",
+        "title": "Drop Stash",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/remove.svg",
+          "dark": "resources/icons/remove_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.stash.refresh",
+        "title": "Refresh Stashes",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.create",
+        "title": "New Worktree",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/add.svg",
+          "dark": "resources/icons/add_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.open",
+        "title": "Open Worktree in New Window",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.remove",
+        "title": "Remove Worktree",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/remove.svg",
+          "dark": "resources/icons/remove_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.refresh",
+        "title": "Refresh Worktrees",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.create",
+        "title": "New Changelist",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/add.svg",
+          "dark": "resources/icons/add_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.rename",
+        "title": "Rename Changelist",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/edit.svg",
+          "dark": "resources/icons/edit_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.delete",
+        "title": "Delete Changelist",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/delete.svg",
+          "dark": "resources/icons/delete_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.setActive",
+        "title": "Set Active Changelist",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/commit.svg",
+          "dark": "resources/icons/commit_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.moveFile",
+        "title": "Move File to Changelist",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowRight.svg",
+          "dark": "resources/icons/arrowRight_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.changelist.refresh",
+        "title": "Refresh Changelists",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.shelf.create",
+        "title": "Shelf Changes",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/shelve.svg",
+          "dark": "resources/icons/shelve_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.shelf.apply",
+        "title": "Apply Shelf",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/unshelve.svg",
+          "dark": "resources/icons/unshelve_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.shelf.preview",
+        "title": "Preview Shelf",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/diff.svg",
+          "dark": "resources/icons/diff_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.shelf.delete",
+        "title": "Delete Shelf",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/remove.svg",
+          "dark": "resources/icons/remove_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.shelf.refresh",
+        "title": "Refresh Shelves",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.create",
+        "title": "New Branch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/add.svg",
+          "dark": "resources/icons/add_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.checkout",
+        "title": "Checkout Branch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowRight.svg",
+          "dark": "resources/icons/arrowRight_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.rename",
+        "title": "Rename Branch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/edit.svg",
+          "dark": "resources/icons/edit_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.delete",
+        "title": "Delete Branch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/delete.svg",
+          "dark": "resources/icons/delete_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.refresh",
+        "title": "Refresh Branches",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/refresh.svg",
+          "dark": "resources/icons/refresh_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.merge",
+        "title": "Merge into Current",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/merge.svg",
+          "dark": "resources/icons/merge_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.rebase",
+        "title": "Rebase Current onto This",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/update.svg",
+          "dark": "resources/icons/update_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.setUpstream",
+        "title": "Set Upstream",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/fetch.svg",
+          "dark": "resources/icons/fetch_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.branch.unsetUpstream",
+        "title": "Unset Upstream",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/remove.svg",
+          "dark": "resources/icons/remove_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.fileHistory",
+        "title": "Show File History",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/history.svg",
+          "dark": "resources/icons/history_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.blame",
+        "title": "Show Blame",
+        "category": "IdeaGit",
+        "icon": "resources/icons/author.svg"
+      },
+      {
+        "command": "ideagit.compareRefs",
+        "title": "Compare Two Revisions",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/diff.svg",
+          "dark": "resources/icons/diff_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.interactiveRebase",
+        "title": "Interactive Rebase…",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/commit.svg",
+          "dark": "resources/icons/commit_dark.svg"
+        }
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "ideagit.openLog",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.refreshRepository",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ideagit.fetch",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@3"
+        },
+        {
+          "command": "ideagit.push",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@4"
+        },
+        {
+          "command": "ideagit.pull",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@5"
+        },
+        {
+          "command": "ideagit.continueOperation",
+          "when": "view == ideagit.repositories && ideagit.operationInProgress",
+          "group": "navigation@6"
+        },
+        {
+          "command": "ideagit.abortOperation",
+          "when": "view == ideagit.repositories && ideagit.operationInProgress",
+          "group": "navigation@7"
+        },
+        {
+          "command": "ideagit.skipOperation",
+          "when": "view == ideagit.repositories && ideagit.canSkipOperation",
+          "group": "navigation@8"
+        },
+        {
+          "command": "ideagit.stash.create",
+          "when": "view == ideagit.stashes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.stash.refresh",
+          "when": "view == ideagit.stashes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ideagit.worktree.create",
+          "when": "view == ideagit.worktrees",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.worktree.refresh",
+          "when": "view == ideagit.worktrees",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ideagit.changelist.create",
+          "when": "view == ideagit.changelists",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.changelist.refresh",
+          "when": "view == ideagit.changelists",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ideagit.shelf.create",
+          "when": "view == ideagit.shelves",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.shelf.refresh",
+          "when": "view == ideagit.shelves",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ideagit.branch.create",
+          "when": "view == ideagit.branches",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.branch.refresh",
+          "when": "view == ideagit.branches",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ideagit.stash.apply",          "when": "view == ideagit.stashes && viewItem == ideagit.stash",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.stash.pop",
+          "when": "view == ideagit.stashes && viewItem == ideagit.stash",
+          "group": "inline@2"
+        },
+        {
+          "command": "ideagit.stash.drop",
+          "when": "view == ideagit.stashes && viewItem == ideagit.stash",
+          "group": "inline@3"
+        },
+        {
+          "command": "ideagit.worktree.open",
+          "when": "view == ideagit.worktrees && viewItem == ideagit.worktree",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.worktree.remove",
+          "when": "view == ideagit.worktrees && viewItem == ideagit.worktree",
+          "group": "inline@2"
+        },
+        {
+          "command": "ideagit.changelist.setActive",
+          "when": "view == ideagit.changelists && viewItem == ideagit.changelist",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.changelist.rename",
+          "when": "view == ideagit.changelists && viewItem == ideagit.changelist",
+          "group": "inline@2"
+        },
+        {
+          "command": "ideagit.changelist.delete",
+          "when": "view == ideagit.changelists && viewItem == ideagit.changelist",
+          "group": "inline@3"
+        },
+        {
+          "command": "ideagit.changelist.moveFile",
+          "when": "view == ideagit.changelists && viewItem == ideagit.changelistFile",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.shelf.apply",
+          "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.shelf.preview",
+          "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
+          "group": "inline@2"
+        },
+        {
+          "command": "ideagit.shelf.delete",
+          "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
+          "group": "inline@3"
+        },
+        {
+          "command": "ideagit.branch.checkout",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.branch.rename",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "inline@2"
+        },
+        {
+          "command": "ideagit.branch.delete",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "inline@3"
+        },
+        {
+          "command": "ideagit.branch.merge",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "1_merge@1"
+        },
+        {
+          "command": "ideagit.branch.rebase",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "1_merge@2"
+        },
+        {
+          "command": "ideagit.branch.setUpstream",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "2_upstream@1"
+        },
+        {
+          "command": "ideagit.branch.unsetUpstream",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
+          "group": "2_upstream@2"
+        },
+        {
+          "command": "ideagit.compareRefs",
+          "when": "view == ideagit.branches && viewItem =~ /^ideagit\\.branch/",
+          "group": "3_compare@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "ideagit.fileHistory",
+          "when": "resourceScheme == file",
+          "group": "navigation@10"
+        },
+        {
+          "command": "ideagit.blame",
+          "when": "resourceScheme == file",
+          "group": "navigation@11"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "ideagit.fileHistory",
+          "when": "resourceScheme == file",
+          "group": "navigation@10"
+        },
+        {
+          "command": "ideagit.blame",
+          "when": "resourceScheme == file",
+          "group": "navigation@11"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "ideagit.stashes",
+        "contents": "No stashes.\n[Create Stash](command:ideagit.stash.create)"
+      },
+      {
+        "view": "ideagit.worktrees",
+        "contents": "No linked worktrees.\n[New Worktree](command:ideagit.worktree.create)"
+      },
+      {
+        "view": "ideagit.shelves",
+        "contents": "No shelves.\n[Shelf Changes](command:ideagit.shelf.create)"
+      }
+    ],
+    "configuration": {
+      "title": "IdeaGit",
+      "properties": {
+        "ideagit.log.pageSize": {
+          "type": "number",
+          "default": 50,
+          "minimum": 10,
+          "maximum": 500,
+          "description": "Number of commits loaded per page in the Git Log."
+        },
+        "ideagit.log.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refresh the Git Log when HEAD changes. File-level status changes never reload the log."
+        },
+        "ideagit.git.executable": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Git executable path. Empty uses the path reported by the built-in Git extension."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run compile && node test/e2e/runTests.mjs",
+    "package": "npm run compile && vsce package --no-dependencies --allow-missing-repository",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.146.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^5.1.2"
+  }
+}

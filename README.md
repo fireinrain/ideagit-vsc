@@ -1,0 +1,157 @@
+# IdeaGit for VS Code
+
+An IntelliJ IDEA-style Git workflow workbench for VS Code. It is powered
+directly by the **Git CLI** and has no dependency on VS Code's built-in Git
+extension API.
+
+This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
+
+## What works today
+
+- Discovers Git repositories from the workspace folders with `git rev-parse`.
+- Stable repository identity based on the real `gitDir` and `commonGitDir`
+  (linked worktrees and submodules are not mistaken for plain folders).
+- `IdeaGit` activity bar view listing repositories, their HEAD and operation
+  state.
+- Status bar branch widget (text only; VS Code's status bar cannot render
+  custom images).
+- Git Log inside the **bottom panel** (the Terminal / Debug Console area):  - repository selector;
+  - branches pane (local, remote, tags) that filters the log on click;
+  - paged commit loading (infinite scroll);
+  - DAG graph lanes rendered as SVG;
+  - branch/tag/remote/HEAD decorations;
+  - message, author and branch filters;
+  - commit details, changed file list;
+  - inline diff preview and "Open Diff" in the native diff editor;
+  - first-parent default for merge commits, with a parent switcher;
+  - commit context menu: copy hash, checkout revision (dirty preflight, no
+    auto-stash), create branch from commit.
+- Status refresh from Git metadata watchers, VS Code editor events, window
+  focus and manual refresh. The Log reloads only when HEAD changes (or on
+  demand).
+- Commit workbench in the IdeaGit view container:
+  - Staged / Unstaged / Untracked / Merge Conflicts groups with counts;
+  - collapsible groups, rename display, per-file diff preview;
+  - stage / unstage a single file with a status preflight;
+  - discard a file's changes (worktree, staged, or untracked deletion) after a
+    clear confirmation; conflicts are never discarded;
+  - commit message + Commit (index only; hook/signing failures keep the message
+    and the index);
+  - amend the last commit (with an explicit history-rewrite warning);
+  - commit checks run before committing (built-in index check; other extensions
+    can register providers through the exported IdeaGit API);
+  - open the selected change in the native diff editor.
+- Fetch / Pull / Push:
+  - fetch one or all remotes;
+  - pull with an explicit strategy (merge / rebase / fast-forward only);
+  - push the current branch, detecting upstream and confirming the target;
+  - no force push, no automatic stash, no unrequested working-tree changes;
+  - non-fast-forward pushes and pull conflicts are reported with guidance,
+    never forced or silently discarded.
+- Continue / Abort for an in-progress merge, rebase, cherry-pick or revert:
+  Continue refuses while unmerged index entries remain and re-reads state
+  afterwards; Abort asks for confirmation.
+- Conflict files in the Commit view: open the native VS Code Merge Editor and
+  "Mark Resolved" (the file is staged only after Git confirms that unmerged
+  entries are gone).
+- Branches view (native tree): local/remote/tag groups with HEAD, remote and
+  ahead/behind markers; create, checkout, rename and delete local branches,
+  merge into current, rebase current onto a selected branch, and set/unset
+  upstream tracking.
+  Checkout preflights dirty state and in-progress operations, delete refuses
+  the current branch or one used by another worktree and asks before removing
+  unmerged history. Merge/rebase conflicts keep Git's operation state and link
+  to Continue / Skip / Abort. No automatic stash.
+- Shelves view: save selected tracked changes as a plugin-managed patch
+  (never a Git stash), preview, apply (always kept) and delete. Shelf data lives
+  in the extension's global storage - not in your repository.
+- Changelists view: create / rename / delete / set active changelists and move
+  changed files between them. This is plugin metadata only - it never runs
+  `git add` or changes the index. Assignments persist in `workspaceState` and
+  follow Git renames.
+- Worktrees view (native tree): list, create with a new or existing branch,
+  open in a new window, remove only when clean and not open in the workspace.
+- Stashes view (native tree): list, create (optional message, include
+  untracked), apply, pop and drop (drop asks first). A conflicting
+  apply/pop keeps the stash and reports the conflicts.
+- File history and blame for a file (Explorer/editor context menu or the
+  command palette): history follows renames and opens a revision ↔ working
+  tree diff; blame opens a read-only line attribution view.
+- Compare two revisions (branch/tag/HEAD): changed file list with rename
+  detection and a per-file native diff.
+- Interactive rebase (initial version): pick/edit/squash/fixup/drop chosen
+  through prompts, executed with a fixed sequence editor; conflicts keep the
+  rebase state and use Continue / Skip / Abort. Reword and drag-reordering are
+  not available yet.
+- IntelliJ Platform icons for the UI (see `resources/icons/README.md`).
+
+## Requirements
+
+- VS Code 1.146 or newer.
+- Git on `PATH` (or configured through `ideagit.git.executable`).
+
+## Run and debug
+
+```bash
+npm install
+npm run compile
+```
+
+Open this folder in VS Code and press `F5` to launch the Extension Development
+Host. Open a folder containing a Git repository, then click the IdeaGit icon or
+run `IdeaGit: Open Git Log`.
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `IdeaGit: Open Git Log` | Focus the Git Log view in the bottom panel |
+| `IdeaGit: Open Commit Workbench` | Focus the Commit view |
+| `IdeaGit: Refresh Repository` | Re-read repository state and reload the Log |
+| `IdeaGit: Fetch` | Fetch one or all remotes |
+| `IdeaGit: Pull` | Pull the current branch with an explicit strategy |
+| `IdeaGit: Push` | Push the current branch (never forced) |
+| `IdeaGit: Continue Operation` | Continue a conflicted merge/rebase/cherry-pick/revert |
+| `IdeaGit: Abort Operation` | Abort the in-progress operation after confirmation |
+| `IdeaGit: Skip Operation` | Skip the current rebase/cherry-pick/revert step |
+| `IdeaGit: Create Stash` | Stash tracked (optionally untracked) changes |
+| `IdeaGit: New Worktree` | Create a worktree from a new or existing branch |
+| `IdeaGit: New Changelist` | Create a metadata-only changelist |
+| `IdeaGit: Shelf Changes` | Save selected changes as a shelf patch |
+| `IdeaGit: New Branch` | Create a local branch (optionally checkout) |
+| `IdeaGit: Compare Two Revisions` | Diff two refs file by file |
+
+## Settings
+
+| Setting | Default | Description |
+|---|---|---|
+| `ideagit.log.pageSize` | `50` | Commits loaded per page |
+| `ideagit.log.autoRefresh` | `true` | Reload the Log when HEAD changes |
+| `ideagit.git.executable` | `""` | Git executable; empty means `git` from `PATH` |
+
+## Development
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run compile
+npm run package
+npm run test:e2e   # runs inside a real VS Code Extension Host
+```
+
+Tests use real temporary Git repositories for integration coverage; see
+`docs/architecture.md` and `docs/limitations.md`.
+
+Test remote repository for push/pull/fetch work:
+<https://github.com/fireinrain/ideagit-vsc-test.git>
+
+The shared remote is used by an opt-in test (it pushes a unique branch,
+verifies it, fetches it back and deletes it in `finally`):
+
+```bash
+IDEAGIT_LIVE_REMOTE=1 npm test -- liveRemote
+```
+
+Optional environment: `IDEAGIT_TEST_REMOTE` (repository URL) and
+`IDEAGIT_TEST_PROXY` (proxy used when no `https_proxy` is set).

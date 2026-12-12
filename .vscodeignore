@@ -1,0 +1,17 @@
+.vscode/**
+.vscode-test/**
+src/**
+test/**
+research/**
+docs/**
+AGENTS.md
+TASK_DESC.md
+checklist.txt
+esbuild.mjs
+eslint.config.mjs
+vitest.config.ts
+tsconfig.json
+.gitignore
+**/*.map
+**/*.ts
+node_modules/**

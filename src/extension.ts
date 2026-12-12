@@ -1,0 +1,315 @@
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { Logger } from './common/logger';
+import { GitRunner } from './git/gitRunner';
+import { RepositoryRegistry } from './application/repositoryRegistry';
+import { RefreshCoordinator } from './application/refreshCoordinator';
+import { LogService } from './application/logService';
+import { CommitActionsService } from './application/commitActionsService';
+import { StatusBarController } from './ui/statusBar';
+import { RepositoriesTreeProvider } from './ui/repositoriesTree';
+import { StashTreeProvider, type StashNode } from './ui/stashTree';
+import { StashService } from './application/stashService';
+import { WorktreeTreeProvider, type WorktreeNode } from './ui/worktreeTree';
+import { WorktreeService } from './application/worktreeService';
+import { ChangelistTreeProvider, type ChangelistFileNode, type ChangelistNode } from './ui/changelistTree';
+import { ChangelistService } from './application/changelistService';
+import { ShelfTreeProvider, type ShelfNode } from './ui/shelfTree';
+import { ShelfService } from './application/shelfService';
+import { ShelfStore } from './persistence/shelfStore';
+import { BranchTreeProvider, type BranchNode } from './ui/branchTree';
+import { BranchService } from './application/branchService';
+import { FileHistoryController } from './ui/fileHistoryController';
+import { CompareController } from './ui/compareController';
+import { InteractiveRebaseService } from './application/interactiveRebaseService';
+import { CommitCheckRegistry, CommitChecksService, IndexCommitCheck } from './application/commitCheckRegistry';
+import type { IdeaGitApi } from './api';
+import { LogViewProvider } from './ui/logViewProvider';
+import { CommitViewProvider } from './ui/commitViewProvider';
+import { ChangesService } from './application/changesService';
+import { RemoteService } from './application/remoteService';
+import { OperationService } from './application/operationService';
+import { EmptyContentProvider, EMPTY_SCHEME } from './ui/emptyContentProvider';
+import { GitBlobContentProvider, GIT_BLOB_SCHEME } from './ui/gitBlobContentProvider';
+import type { RepositoryId } from './domain/repository/repositoryId';
+
+export async function activate(context: vscode.ExtensionContext): Promise<IdeaGitApi | undefined> {
+  const channel = vscode.window.createOutputChannel('IdeaGit');
+  const logger = new Logger(channel);
+  context.subscriptions.push(logger);
+
+  const config = vscode.workspace.getConfiguration('ideagit');
+  const executable = config.get<string>('git.executable')?.trim() || 'git';
+  const runner = new GitRunner(executable);
+
+  const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd();
+  const version = await runner.run({ args: ['--version'], cwd });
+  if (version.exitCode !== 0) {
+    const detail = version.stderr.toString('utf8').trim() || `Git executable not found: ${executable}`;
+    logger.error(detail);
+    const action = await vscode.window.showErrorMessage(`IdeaGit requires Git. ${detail}`, 'Open Settings');
+    if (action === 'Open Settings') {
+      await vscode.commands.executeCommand('workbench.action.openSettings', 'ideagit.git.executable');
+    }
+    return undefined;
+  }
+  logger.info(version.stdout.toString('utf8').trim());
+
+  const registry = new RepositoryRegistry(runner, logger);
+  const refreshCoordinator = new RefreshCoordinator(registry, logger);
+  const pageSize = config.get<number>('log.pageSize') ?? 50;
+  const logService = new LogService(registry, pageSize);
+  const commitActions = new CommitActionsService(registry, refreshCoordinator, logger);
+  const stashService = new StashService(registry, refreshCoordinator, logger);
+  const worktreeService = new WorktreeService(registry, refreshCoordinator, logger);
+  const changelistService = new ChangelistService(context.workspaceState, registry, logger);
+  const shelfService = new ShelfService(
+    registry,
+    refreshCoordinator,
+    logger,
+    new ShelfStore(context.globalStorageUri.fsPath),
+  );
+  const branchService = new BranchService(registry, refreshCoordinator, logger);
+  const fileHistory = new FileHistoryController(registry, logger);
+  const compareController = new CompareController(registry, refreshCoordinator, logger);
+  const interactiveRebase = new InteractiveRebaseService(registry, refreshCoordinator, logger);
+  const commitCheckRegistry = new CommitCheckRegistry();
+  commitCheckRegistry.register(new IndexCommitCheck());
+  const commitChecks = new CommitChecksService(commitCheckRegistry);
+  const statusBar = new StatusBarController(registry, refreshCoordinator);
+  const treeProvider = new RepositoriesTreeProvider(registry, refreshCoordinator, context.extensionUri);
+  const treeView = vscode.window.createTreeView('ideagit.repositories', {
+    treeDataProvider: treeProvider,
+  });
+  const stashTree = new StashTreeProvider(
+    registry,
+    stashService,
+    refreshCoordinator,
+    logger,
+    context.extensionUri,
+  );
+  const stashView = vscode.window.createTreeView('ideagit.stashes', { treeDataProvider: stashTree });
+  const worktreeTree = new WorktreeTreeProvider(
+    registry,
+    worktreeService,
+    refreshCoordinator,
+    logger,
+    context.extensionUri,
+  );
+  const worktreeView = vscode.window.createTreeView('ideagit.worktrees', { treeDataProvider: worktreeTree });
+  const changelistTree = new ChangelistTreeProvider(
+    registry,
+    changelistService,
+    refreshCoordinator,
+    logger,
+    context.extensionUri,
+  );
+  const changelistView = vscode.window.createTreeView('ideagit.changelists', {
+    treeDataProvider: changelistTree,
+  });
+  const shelfTree = new ShelfTreeProvider(registry, shelfService, logger, context.extensionUri);
+  const shelfView = vscode.window.createTreeView('ideagit.shelves', { treeDataProvider: shelfTree });
+  const branchTree = new BranchTreeProvider(registry, refreshCoordinator, context.extensionUri);
+  const branchView = vscode.window.createTreeView('ideagit.branches', { treeDataProvider: branchTree });
+  const logView = new LogViewProvider(
+    { registry, refresh: refreshCoordinator, logService, commitActions, logger },
+    context.extensionUri,
+  );
+  const changesService = new ChangesService(registry);
+  const remoteService = new RemoteService(registry, refreshCoordinator, logger);
+  const operationService = new OperationService(registry, refreshCoordinator, logger);
+  const commitView = new CommitViewProvider(
+    { registry, changes: changesService, refresh: refreshCoordinator, commitChecks, logger },
+    context.extensionUri,
+  );
+
+  // Per-repository operation state drives the `ideagit.operationInProgress`
+  // context key used by the Continue/Abort menu items.
+  const operationStates = new Map<RepositoryId, string>();
+
+  const refreshUris = (uris: readonly vscode.Uri[]): void => {
+    const seen = new Set<RepositoryId>();
+    for (const uri of uris) {
+      if (uri.scheme !== 'file') continue;
+      const repo = registry.findForPath(uri.fsPath);
+      if (repo && !seen.has(repo.identity.repoId)) {
+        seen.add(repo.identity.repoId);
+        refreshCoordinator.requestRefresh(repo.identity.repoId);
+      }
+    }
+  };
+
+  context.subscriptions.push(
+    registry,
+    refreshCoordinator,
+    statusBar,
+    treeProvider,
+    treeView,
+    stashTree,
+    stashView,
+    worktreeTree,
+    worktreeView,
+    changelistService,
+    changelistTree,
+    changelistView,
+    shelfService,
+    shelfTree,
+    shelfView,
+    branchTree,
+    branchView,
+    logView,
+    commitView,
+    vscode.window.registerWebviewViewProvider(LogViewProvider.viewId, logView, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    vscode.window.registerWebviewViewProvider(CommitViewProvider.viewId, commitView, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    vscode.workspace.registerTextDocumentContentProvider(EMPTY_SCHEME, new EmptyContentProvider()),
+    vscode.workspace.registerTextDocumentContentProvider(GIT_BLOB_SCHEME, new GitBlobContentProvider(registry)),
+    vscode.commands.registerCommand('ideagit.openLog', async (repoId?: string) => {
+      const id = repoId as RepositoryId | undefined;
+      if (id) statusBar.setRepository(id);
+      await logView.show(id);
+    }),
+    vscode.commands.registerCommand('ideagit.openCommit', async (repoId?: string) => {
+      const id = repoId as RepositoryId | undefined;
+      if (id) statusBar.setRepository(id);
+      await commitView.show(id);
+    }),
+    vscode.commands.registerCommand('ideagit.refreshRepository', () => {
+      for (const entry of registry.all()) void refreshCoordinator.refresh(entry.identity.repoId);
+      logView.refresh();
+    }),
+    vscode.commands.registerCommand('ideagit.fetch', (repoId?: string) =>
+      remoteService.fetch(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.push', (repoId?: string) =>
+      remoteService.push(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.pull', (repoId?: string) =>
+      remoteService.pull(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.continueOperation', (repoId?: string) =>
+      operationService.continueOperation(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.abortOperation', (repoId?: string) =>
+      operationService.abortOperation(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.skipOperation', (repoId?: string) =>
+      operationService.skipOperation(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.stash.create', () => stashService.create()),
+    vscode.commands.registerCommand('ideagit.stash.apply', (node?: StashNode) =>
+      stashService.apply(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.stash.pop', (node?: StashNode) =>
+      stashService.pop(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.stash.drop', (node?: StashNode) =>
+      stashService.drop(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.stash.refresh', () => stashTree.refresh()),
+    vscode.commands.registerCommand('ideagit.worktree.create', () => worktreeService.create()),
+    vscode.commands.registerCommand('ideagit.worktree.open', (node?: WorktreeNode) =>
+      worktreeService.open(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.worktree.remove', (node?: WorktreeNode) =>
+      worktreeService.remove(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.worktree.refresh', () => worktreeTree.refresh()),
+    vscode.commands.registerCommand('ideagit.changelist.create', (repoId?: string) =>
+      changelistService.create(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.changelist.rename', (node?: ChangelistNode) =>
+      changelistService.rename(node ? { repoId: node.repoId, listId: node.list.id } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.changelist.delete', (node?: ChangelistNode) =>
+      changelistService.remove(node ? { repoId: node.repoId, listId: node.list.id } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.changelist.setActive', (node?: ChangelistNode) =>
+      changelistService.setActive(node ? { repoId: node.repoId, listId: node.list.id } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.changelist.moveFile', (node?: ChangelistFileNode) =>
+      changelistService.moveFile(node ? { repoId: node.repoId, path: node.change.path } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.changelist.refresh', () => changelistTree.refresh()),
+    vscode.commands.registerCommand('ideagit.shelf.create', () => shelfService.create()),
+    vscode.commands.registerCommand('ideagit.shelf.apply', (node?: ShelfNode) => shelfService.apply(node?.shelf)),
+    vscode.commands.registerCommand('ideagit.shelf.preview', (node?: ShelfNode) =>
+      shelfService.preview(node?.shelf),
+    ),
+    vscode.commands.registerCommand('ideagit.shelf.delete', (node?: ShelfNode) => shelfService.remove(node?.shelf)),
+    vscode.commands.registerCommand('ideagit.shelf.refresh', () => shelfTree.refresh()),
+    vscode.commands.registerCommand('ideagit.branch.create', () => branchService.create()),
+    vscode.commands.registerCommand('ideagit.branch.checkout', (node?: BranchNode) =>
+      branchService.checkout(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.rename', (node?: BranchNode) =>
+      branchService.rename(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.delete', (node?: BranchNode) =>
+      branchService.remove(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.refresh', () => branchTree.refresh()),
+    vscode.commands.registerCommand('ideagit.branch.merge', (node?: BranchNode) =>
+      branchService.merge(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.rebase', (node?: BranchNode) =>
+      branchService.rebase(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.setUpstream', (node?: BranchNode) =>
+      branchService.setUpstream(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.branch.unsetUpstream', (node?: BranchNode) =>
+      branchService.unsetUpstream(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.fileHistory', (uri?: vscode.Uri) => fileHistory.showHistory(uri)),
+    vscode.commands.registerCommand('ideagit.blame', (uri?: vscode.Uri) => fileHistory.showBlame(uri)),
+    vscode.commands.registerCommand('ideagit.compareRefs', (node?: BranchNode) =>
+      compareController.compare(node ? { repoId: node.repoId, ref: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand(
+      'ideagit.interactiveRebase',
+      (repoId?: RepositoryId, base?: string) => interactiveRebase.start(repoId, base),
+    ),
+    vscode.workspace.onDidSaveTextDocument((document) => refreshUris([document.uri])),
+    vscode.workspace.onDidCreateFiles((event) => refreshUris(event.files)),
+    vscode.workspace.onDidDeleteFiles((event) => refreshUris(event.files)),
+    vscode.workspace.onDidRenameFiles((event) => refreshUris(event.files.flatMap((file) => [file.oldUri, file.newUri]))),
+    vscode.window.onDidChangeWindowState((windowState) => {
+      if (!windowState.focused) return;
+      for (const entry of registry.all()) void refreshCoordinator.refresh(entry.identity.repoId);
+    }),
+    refreshCoordinator.onDidSnapshot((snapshot) => {
+      if (snapshot.operation.kind === 'idle') operationStates.delete(snapshot.repoId);
+      else operationStates.set(snapshot.repoId, snapshot.operation.kind);
+      const kinds = [...operationStates.values()];
+      void vscode.commands.executeCommand('setContext', 'ideagit.operationInProgress', kinds.length > 0);
+      void vscode.commands.executeCommand(
+        'setContext',
+        'ideagit.canSkipOperation',
+        kinds.some((kind) => kind === 'rebase' || kind === 'cherry-pick' || kind === 'revert'),
+      );
+    }),
+  );
+
+  logger.info(`IdeaGit activated (git: ${executable})`);
+  logger.info(
+    `Workspace roots: ${(vscode.workspace.workspaceFolders ?? [])
+      .map((folder) => path.normalize(folder.uri.fsPath))
+      .join(', ') || '(none)'}`,
+  );
+  await registry.initialize();
+
+  return {
+    registerCommitCheckProvider: (provider) => {
+      const remove = commitCheckRegistry.register(provider);
+      return new vscode.Disposable(remove);
+    },
+  };
+}
+
+export function deactivate(): void {
+  // Everything is disposed through context.subscriptions.
+}
