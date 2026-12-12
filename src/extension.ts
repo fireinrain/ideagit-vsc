@@ -243,6 +243,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       worktreeService.remove(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),
     ),
     vscode.commands.registerCommand('ideagit.worktree.refresh', () => worktreeTree.refresh()),
+    vscode.commands.registerCommand('ideagit.worktree.prune', () => worktreeService.prune()),
+    vscode.commands.registerCommand('ideagit.worktree.lock', (node?: WorktreeNode) =>
+      worktreeService.lock(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.worktree.unlock', (node?: WorktreeNode) =>
+      worktreeService.unlock(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),
+    ),
     vscode.commands.registerCommand('ideagit.changelist.create', (repoId?: string) =>
       changelistService.create(repoId as RepositoryId | undefined),
     ),

@@ -687,6 +687,32 @@ describe('GitRepository (CLI port)', () => {
     expect(await git.worktrees()).toHaveLength(1);
   });
 
+  it('locks, unlocks and prunes worktrees', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a');
+    repo.commit('first');
+    const parent = mkdtempSync(path.join(tmpdir(), 'ideagit-wt-prune-'));
+    extraDirs.push(parent);
+    const worktreePath = path.join(parent, 'wt');
+
+    const git = await cliRepository(repo);
+    await git.worktreeAdd(worktreePath, { branch: 'feature', createBranch: true, startPoint: 'HEAD' });
+    const canonicalPath = realpathSync.native(worktreePath);
+
+    await git.worktreeLock(worktreePath, 'in use');
+    let list = await git.worktrees();
+    expect(list.find((worktree) => worktree.path === canonicalPath)?.locked).toBe(true);
+
+    await git.worktreeUnlock(worktreePath);
+    list = await git.worktrees();
+    expect(list.find((worktree) => worktree.path === canonicalPath)?.locked).toBe(false);
+
+    // A manually deleted worktree leaves stale metadata that prune removes.
+    rmSync(worktreePath, { recursive: true, force: true });
+    await git.worktreePrune();
+    expect((await git.worktrees()).some((worktree) => worktree.path === canonicalPath)).toBe(false);
+  });
+
   it('keeps the stash when applying it conflicts', async () => {
     const repo = fixture();
     repo.write('tracked.txt', 'one\n');

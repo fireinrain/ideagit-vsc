@@ -29,7 +29,11 @@ export class WorktreeNode extends vscode.TreeItem {
     ]
       .filter((line): line is string => Boolean(line))
       .join('\n');
-    this.contextValue = worktree.main ? 'ideagit.worktreeMain' : 'ideagit.worktree';
+    this.contextValue = worktree.main
+      ? 'ideagit.worktreeMain'
+      : worktree.locked
+        ? 'ideagit.worktreeLocked'
+        : 'ideagit.worktree';
     this.iconPath = iconPath;
   }
 }

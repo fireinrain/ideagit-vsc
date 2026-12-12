@@ -71,7 +71,7 @@
 [x] Changelist-scoped commit guard (blocks staged files outside the selected changelist; no temporary index)
 [~] Shelf (patch store in globalStorageUri; apply keeps the shelf; no 3-way apply, no unshelve-to-changelist)
 [ ] Multi-window metadata consistency
-[ ] Worktree prune / lock / unlock
+[x] Worktree prune / lock / unlock
 [ ] Force worktree removal - intentionally not exposed
 
 ## Phase 6 - Polish

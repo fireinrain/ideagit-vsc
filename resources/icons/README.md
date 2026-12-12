@@ -24,5 +24,8 @@ All UI icons come from the IntelliJ Platform icon catalog:
 | `arrowRight` | `AllIcons/expui/vcs/arrowRight` |
 | `changes` | `AllIcons/expui/vcs/changes` |
 | `history` | `AllIcons/expui/general/history` |
+| `locked` | `AllIcons/expui/general/locked` |
+| `unlocked` | `AllIcons/expui/general/unlocked` |
+| `author` | `AllIcons/vcs/author` (single variant) |
 
 IdeaGit is not affiliated with or endorsed by JetBrains.

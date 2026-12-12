@@ -569,6 +569,30 @@ export class GitRepository {
     return parsePorcelainV2(result.stdout);
   }
 
+  /** Removes stale administrative metadata for missing worktrees. */
+  async worktreePrune(): Promise<void> {
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      await this.exec(['worktree', 'prune']);
+    });
+  }
+
+  async worktreeLock(targetPath: string, reason?: string): Promise<void> {
+    const absolute = path.resolve(targetPath);
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      const args = ['worktree', 'lock'];
+      if (reason) args.push('--reason', reason);
+      args.push(absolute);
+      await this.exec(args);
+    });
+  }
+
+  async worktreeUnlock(targetPath: string): Promise<void> {
+    const absolute = path.resolve(targetPath);
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      await this.exec(['worktree', 'unlock', absolute]);
+    });
+  }
+
   /** HEAD commit, or undefined in an unborn repository. */
   async headCommit(): Promise<string | undefined> {
     const result = await this.runner.run({ args: ['rev-parse', '--verify', 'HEAD'], cwd: this.rootPath });

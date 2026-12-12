@@ -235,6 +235,33 @@
         }
       },
       {
+        "command": "ideagit.worktree.prune",
+        "title": "Prune Worktrees",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/remove.svg",
+          "dark": "resources/icons/remove_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.lock",
+        "title": "Lock Worktree",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/locked.svg",
+          "dark": "resources/icons/locked_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.worktree.unlock",
+        "title": "Unlock Worktree",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/unlocked.svg",
+          "dark": "resources/icons/unlocked_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.changelist.create",
         "title": "New Changelist",
         "category": "IdeaGit",
@@ -529,6 +556,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "ideagit.worktree.prune",
+          "when": "view == ideagit.worktrees",
+          "group": "navigation@3"
+        },
+        {
           "command": "ideagit.changelist.create",
           "when": "view == ideagit.changelists",
           "group": "navigation@1"
@@ -583,6 +615,21 @@
           "command": "ideagit.worktree.remove",
           "when": "view == ideagit.worktrees && viewItem == ideagit.worktree",
           "group": "inline@2"
+        },
+        {
+          "command": "ideagit.worktree.open",
+          "when": "view == ideagit.worktrees && viewItem == ideagit.worktreeLocked",
+          "group": "inline@1"
+        },
+        {
+          "command": "ideagit.worktree.lock",
+          "when": "view == ideagit.worktrees && viewItem == ideagit.worktree",
+          "group": "2_lock@1"
+        },
+        {
+          "command": "ideagit.worktree.unlock",
+          "when": "view == ideagit.worktrees && viewItem == ideagit.worktreeLocked",
+          "group": "2_lock@1"
         },
         {
           "command": "ideagit.changelist.setActive",

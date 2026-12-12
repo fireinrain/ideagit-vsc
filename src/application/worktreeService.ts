@@ -140,8 +140,76 @@ export class WorktreeService {
     }
   }
 
-  async open(target?: WorktreeTarget): Promise<void> {
+  async prune(candidate?: RepositoryId): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+    const worktrees = await entry.git.worktrees();
+    const prunable = worktrees.filter((worktree) => worktree.prunable).length;
+    const confirmation = await vscode.window.showWarningMessage(
+      prunable > 0
+        ? `Prune ${prunable} stale worktree record(s)? Missing directories are not restored.`
+        : 'No prunable worktrees were reported. Run `git worktree prune` anyway? It only removes stale metadata.',
+      { modal: true },
+      'Prune',
+    );
+    if (confirmation !== 'Prune') return;
+    try {
+      await entry.git.worktreePrune();
+    } catch (error) {
+      this.fail('Prune worktrees failed', error);
+      return;
+    }
+    await this.refresh.refresh(entry.identity.repoId);
+    vscode.window.setStatusBarMessage('Worktree metadata pruned', 3000);
+  }
+
+  async lock(target?: WorktreeTarget): Promise<void> {
     const resolved = await this.resolveTarget(target);
+    if (!resolved) return;
+    const { repoId, worktree } = resolved;
+    const entry = this.registry.get(repoId);
+    if (!entry) return;
+    if (worktree.locked) {
+      void vscode.window.showInformationMessage('This worktree is already locked.');
+      return;
+    }
+    const reason = await vscode.window.showInputBox({
+      title: `Lock worktree ${worktree.path}`,
+      prompt: 'Optional lock reason',
+      ignoreFocusOut: true,
+    });
+    if (reason === undefined) return;
+    try {
+      await entry.git.worktreeLock(worktree.path, reason.trim() || undefined);
+    } catch (error) {
+      this.fail('Lock worktree failed', error);
+      return;
+    }
+    await this.refresh.refresh(repoId);
+    vscode.window.setStatusBarMessage('Worktree locked', 3000);
+  }
+
+  async unlock(target?: WorktreeTarget): Promise<void> {
+    const resolved = await this.resolveTarget(target);
+    if (!resolved) return;
+    const { repoId, worktree } = resolved;
+    const entry = this.registry.get(repoId);
+    if (!entry) return;
+    if (!worktree.locked) {
+      void vscode.window.showInformationMessage('This worktree is not locked.');
+      return;
+    }
+    try {
+      await entry.git.worktreeUnlock(worktree.path);
+    } catch (error) {
+      this.fail('Unlock worktree failed', error);
+      return;
+    }
+    await this.refresh.refresh(repoId);
+    vscode.window.setStatusBarMessage('Worktree unlocked', 3000);
+  }
+
+  async open(target?: WorktreeTarget): Promise<void> {    const resolved = await this.resolveTarget(target);
     if (!resolved) return;
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(resolved.worktree.path), {
       forceNewWindow: true,
