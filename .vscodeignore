@@ -7,6 +7,7 @@ docs/**
 AGENTS.md
 TASK_DESC.md
 checklist.txt
+pannel.jpg
 esbuild.mjs
 eslint.config.mjs
 vitest.config.ts
