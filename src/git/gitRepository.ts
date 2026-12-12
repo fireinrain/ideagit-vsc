@@ -402,10 +402,11 @@ export class GitRepository {
    * Commits exactly what is in the index. Hooks, signing and user config are
    * left to Git; a failure never touches the index.
    */
-  async commit(message: string, amend = false): Promise<void> {
+  async commit(message: string, options: { amend?: boolean; signoff?: boolean } = {}): Promise<void> {
     await this.runner.runMutation(this.identity.commonGitDir, async () => {
       const args = ['commit', '-m', message];
-      if (amend) args.push('--amend');
+      if (options.amend) args.push('--amend');
+      if (options.signoff) args.push('--signoff');
       await this.exec(args);
     });
   }

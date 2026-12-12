@@ -161,7 +161,11 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
           await this.markResolved(message.payload.path, message.payload.group);
           break;
         case 'commit.execute':
-          await this.commit(message.payload.message, message.payload.amend === true);
+          await this.commit(message.payload.message, {
+            amend: message.payload.amend === true,
+            signoff: message.payload.signoff === true,
+            push: message.payload.push === true,
+          });
           break;
         case 'amend.prepare':
           await this.sendAmendMessage();
@@ -293,10 +297,13 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     }
   }
 
-  private async commit(message: string, amend: boolean): Promise<void> {
+  private async commit(
+    message: string,
+    options: { amend: boolean; signoff: boolean; push: boolean },
+  ): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    if (amend) {
+    if (options.amend) {
       const answer = await vscode.window.showWarningMessage(
         "Amend the last commit? Its hash will change; already pushed history would need a force push.",
         { modal: true },
@@ -307,11 +314,17 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         return;
       }
     }
-    this.setBusy(true, amend ? 'Amending…' : 'Committing…');
+    this.setBusy(true, options.amend ? 'Amending…' : 'Committing…');
+    let committed = false;
     try {
       const snapshot = await this.deps.changes.getChanges(repoId);
       if (!snapshot) return;
-      const checks = await this.deps.commitChecks.run({ repoId, message, groups: snapshot.groups, amend });
+      const checks = await this.deps.commitChecks.run({
+        repoId,
+        message,
+        groups: snapshot.groups,
+        amend: options.amend,
+      });
       const failures = checks.filter((check) => check.severity === 'failure');
       if (failures.length > 0) {
         const summary = failures.map((failure) => failure.title).join('; ');
@@ -332,16 +345,23 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         }
       }
 
-      const result = await this.deps.changes.commit(repoId, message, amend);
+      const result = await this.deps.changes.commit(repoId, message, {
+        amend: options.amend,
+        signoff: options.signoff,
+      });
       this.send('commit.result', result.ok ? { success: true } : { success: false, error: result.error }, repoId);
       if (!result.ok) {
         void vscode.window.showErrorMessage(`Commit failed: ${result.error}`);
         return;
       }
+      committed = true;
       await this.deps.refresh.refresh(repoId);
       await this.sendChanges();
     } finally {
       this.setBusy(false);
+    }
+    if (committed && options.push) {
+      await vscode.commands.executeCommand('ideagit.push', repoId);
     }
   }
 
@@ -547,8 +567,10 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
       <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
       <div class="commit-actions">
         <label class="amend-label"><input id="amend-checkbox" type="checkbox"> Amend</label>
+        <label class="amend-label"><input id="signoff-checkbox" type="checkbox"> Sign-off</label>
         <span id="staged-count" class="staged-count">Nothing staged</span>
         <button id="commit-button" type="button" disabled>Commit</button>
+        <button id="commit-push-button" type="button" class="secondary" disabled>Commit and Push</button>
       </div>
     </div>
     <footer id="status" class="status" aria-live="polite"></footer>

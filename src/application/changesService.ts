@@ -230,14 +230,18 @@ export class ChangesService {
    * Commits the index only. Preflight requires staged files and a message.
    * A hook/signing failure leaves the index and the caller's message intact.
    */
-  async commit(repoId: RepositoryId, message: string, amend = false): Promise<CommitOutcome> {
+  async commit(
+    repoId: RepositoryId,
+    message: string,
+    options: { amend?: boolean; signoff?: boolean } = {},
+  ): Promise<CommitOutcome> {
     const entry = this.registry.get(repoId);
     if (!entry) return { ok: false, error: 'Unknown repository.' };
     const trimmed = message.trim();
     if (!trimmed) return { ok: false, error: 'Commit message is required.' };
     const snapshot = await this.getChanges(repoId);
     if (!snapshot) return { ok: false, error: 'Unknown repository.' };
-    if (amend) {
+    if (options.amend) {
       if (!(await entry.git.headCommit())) {
         return { ok: false, error: 'Nothing to amend: the repository has no commits.' };
       }
@@ -245,7 +249,7 @@ export class ChangesService {
       return { ok: false, error: 'No staged changes to commit.' };
     }
     try {
-      await entry.git.commit(trimmed, amend);
+      await entry.git.commit(trimmed, options);
       return { ok: true };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };

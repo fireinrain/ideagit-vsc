@@ -31,6 +31,8 @@ const openDiffButton = required<HTMLButtonElement>('open-diff');
 const commitMessage = required<HTMLTextAreaElement>('commit-message');
 const commitButton = required<HTMLButtonElement>('commit-button');
 const amendCheckbox = required<HTMLInputElement>('amend-checkbox');
+const signoffCheckbox = required<HTMLInputElement>('signoff-checkbox');
+const commitPushButton = required<HTMLButtonElement>('commit-push-button');
 const stagedCountLabel = required('staged-count');
 const statusLine = required('status');
 
@@ -124,30 +126,37 @@ amendCheckbox.addEventListener('change', () => {
 commitMessage.addEventListener('keydown', (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
     event.preventDefault();
-    postCommit();
+    postCommit(false);
   }
 });
-commitButton.addEventListener('click', postCommit);
+commitButton.addEventListener('click', () => postCommit(false));
+commitPushButton.addEventListener('click', () => postCommit(true));
 
 function updateCommitButton(): void {
   const hasContent = stagedCount > 0 || amendCheckbox.checked;
   const canCommit = hasContent && commitMessage.value.trim().length > 0 && !committing;
   commitButton.disabled = !canCommit;
+  commitPushButton.disabled = !canCommit;
   commitButton.textContent = amendCheckbox.checked ? 'Amend' : 'Commit';
   stagedCountLabel.textContent = stagedCount > 0 ? `${stagedCount} staged` : 'Nothing staged';
 }
 
-function postCommit(): void {
+function postCommit(push: boolean): void {
   if (commitButton.disabled) return;
   committing = true;
   updateCommitButton();
-  const amend = amendCheckbox.checked;
+  const payload: { message: string; amend?: boolean; signoff?: boolean; push?: boolean } = {
+    message: commitMessage.value,
+  };
+  if (amendCheckbox.checked) payload.amend = true;
+  if (signoffCheckbox.checked) payload.signoff = true;
+  if (push) payload.push = true;
   vscode.postMessage({
     v: PROTOCOL_VERSION,
     requestId: nextId(),
     type: 'commit.execute',
     repoId: state.selectedRepoId,
-    payload: amend ? { message: commitMessage.value, amend: true } : { message: commitMessage.value },
+    payload,
   });
 }
 

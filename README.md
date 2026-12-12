@@ -39,6 +39,7 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   - commit message + Commit (index only; hook/signing failures keep the message
     and the index);
   - amend the last commit (with an explicit history-rewrite warning);
+  - sign-off and "Commit and Push";
   - commit checks run before committing (built-in index check; other extensions
     can register providers through the exported IdeaGit API);
   - open the selected change in the native diff editor.

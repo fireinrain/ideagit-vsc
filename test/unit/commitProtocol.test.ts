@@ -71,10 +71,14 @@ describe('parseCommitWebviewMessage', () => {
     ).toBeUndefined();
   });
 
-  it('carries the amend flag only when it is true, and accepts amend.prepare', () => {
+  it('carries amend/signoff/push flags only when true, and accepts amend.prepare', () => {
     expect(
-      parseCommitWebviewMessage({ ...base, type: 'commit.execute', payload: { message: 'x', amend: true } }),
-    ).toMatchObject({ payload: { message: 'x', amend: true } });
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'commit.execute',
+        payload: { message: 'x', amend: true, signoff: true, push: true },
+      }),
+    ).toMatchObject({ payload: { message: 'x', amend: true, signoff: true, push: true } });
     expect(
       parseCommitWebviewMessage({ ...base, type: 'commit.execute', payload: { message: 'x', amend: 'yes' } }),
     ).toEqual(expect.objectContaining({ payload: { message: 'x' } }));

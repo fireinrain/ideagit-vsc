@@ -223,7 +223,7 @@ export type CommitWebviewToHost =
   | Envelope<'file.merge', { path: string; group: ChangeGroupId }>
   | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
-  | Envelope<'commit.execute', { message: string; amend?: boolean }>
+  | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean }>
   | Envelope<'amend.prepare', Record<string, never>>
   | Envelope<'refresh', Record<string, never>>;
 
@@ -290,7 +290,18 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       const message = readString(payload['message'], 5000);
       if (!message) return undefined;
       const amend = payload['amend'] === true;
-      return { ...base, type, payload: amend ? { message, amend } : { message } };
+      const signoff = payload['signoff'] === true;
+      const push = payload['push'] === true;
+      return {
+        ...base,
+        type,
+        payload: {
+          message,
+          ...(amend ? { amend: true } : {}),
+          ...(signoff ? { signoff: true } : {}),
+          ...(push ? { push: true } : {}),
+        },
+      };
     }
     case 'hunk.apply': {
       const path = readPath(payload['path']);

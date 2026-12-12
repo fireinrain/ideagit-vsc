@@ -888,11 +888,20 @@ describe('GitRepository (CLI port)', () => {
     repo.git('add', 'a.txt');
 
     const git = await cliRepository(repo);
-    await git.commit('amended message', true);
+    await git.commit('amended message', { amend: true });
 
     expect(repo.git('rev-parse', 'HEAD')).not.toBe(before);
     expect(repo.git('log', '-1', '--format=%s')).toBe('amended message');
     expect(repo.git('show', '--format=', '--name-only', 'HEAD')).toContain('a.txt');
+  });
+
+  it('commits with sign-off', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a\n');
+    repo.git('add', '-A');
+    const git = await cliRepository(repo);
+    await git.commit('signed commit', { signoff: true });
+    expect(repo.git('log', '-1', '--format=%B')).toContain('Signed-off-by: Test User <test@example.com>');
   });
 
   it('discards worktree, staged and untracked changes', async () => {
