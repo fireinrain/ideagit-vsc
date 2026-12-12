@@ -1,5 +1,5 @@
 :root {
-  --change-row-height: 26px;
+  --change-row-height: 2.4em;
 }
 
 * {
@@ -180,6 +180,7 @@ button:disabled {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.85;
+  overflow: hidden;
 }
 
 .group-header:hover {

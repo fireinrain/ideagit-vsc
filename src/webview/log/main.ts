@@ -5,16 +5,16 @@ import type { LogFilter } from '../../domain/commit/logFilter';
 import { EMPTY_TREE_HASH } from '../../domain/commit/emptyTree';
 import { PROTOCOL_VERSION } from '../../protocol/messages';
 import { icon, initIcons } from '../shared/icons';
-import { readCssPx } from '../shared/layout';
+import { measureHeight } from '../shared/layout';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
 const vscode = acquireVsCodeApi();
 
 const LANE_WIDTH = 12;
-// Row height is defined once in CSS (--row-height) and read here so the DAG
-// rendering and the virtual list always agree with the actual layout.
-const ROW_HEIGHT = readCssPx('--row-height', 28);
+// The real row height is measured from CSS after the DOM exists; this default
+// only covers the first paint.
+let ROW_HEIGHT = 32;
 const NODE_RADIUS = 3.5;
 const LANE_COLORS = 8;
 
@@ -73,6 +73,7 @@ commitSpacer.className = 'commit-spacer';
 const commitRows = document.createElement('div');
 commitRows.className = 'commit-rows';
 commitList.replaceChildren(commitSpacer, commitRows);
+ROW_HEIGHT = measureHeight('commit-row', commitList, ROW_HEIGHT);
 let renderedStart = -1;
 let renderedEnd = -1;
 let virtualFrame: number | undefined;
@@ -314,7 +315,10 @@ commitList.addEventListener('scroll', () => {
   }
 });
 
-window.addEventListener('resize', () => updateVirtualList(true));
+window.addEventListener('resize', () => {
+  ROW_HEIGHT = measureHeight('commit-row', commitList, ROW_HEIGHT);
+  updateVirtualList(true);
+});
 
 openDiffButton.addEventListener('click', () => {
   if (!state.selectedHash || !state.selectedParent || !state.selectedFile) return;
