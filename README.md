@@ -32,7 +32,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   focus and manual refresh. The Log reloads only when HEAD changes (or on
   demand).
 - Commit workbench in the IdeaGit view container:
-  - Staged / Unstaged / Untracked / Merge Conflicts groups with counts;
+  - Staged / Unstaged / Untracked / Merge Conflicts groups with counts and
+    windowed (virtualized) rendering;
   - collapsible groups, rename display, per-file diff preview;
   - stage / unstage a single file with a status preflight, and stage/unstage
     individual hunks from the diff preview;

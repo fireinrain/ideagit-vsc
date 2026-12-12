@@ -134,12 +134,26 @@ button:disabled {
 }
 
 .changes-pane {
-  overflow: auto;
+  overflow: hidden;
   min-height: 0;
 }
 
 .changes {
-  padding-bottom: 4px;
+  height: 100%;
+  overflow: auto;
+  padding-bottom: 0;
+  position: relative;
+}
+
+.changes-spacer {
+  width: 1px;
+}
+
+.changes-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
 }
 
 .change-group {
@@ -151,7 +165,8 @@ button:disabled {
   align-items: center;
   gap: 2px;
   width: 100%;
-  padding: 3px 8px;
+  height: 22px;
+  padding: 0 8px;
   background: transparent;
   color: inherit;
   border-radius: 0;
@@ -161,10 +176,6 @@ button:disabled {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.85;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--vscode-panel-background, var(--vscode-editor-background));
 }
 
 .group-header:hover {
@@ -198,7 +209,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 8px 1px 20px;
+  height: 22px;
+  padding: 0 8px 0 20px;
   cursor: pointer;
   white-space: nowrap;
 }

@@ -287,56 +287,108 @@ function renderChanges(payload: Extract<CommitHostToWebview, { type: 'changes' }
   renderGroups();
 }
 
-function renderGroups(): void {
-  changesContainer.replaceChildren();
-  let total = 0;
+type ChangeRow =
+  | { type: 'group'; group: ChangeGroupId; title: string; icon: string; count: number; collapsed: boolean }
+  | { type: 'file'; group: ChangeGroupId; item: CommitFileItem };
+
+const ROW_HEIGHT = 22;
+const ROW_BUFFER = 6;
+let rows: ChangeRow[] = [];
+let renderedStart = -1;
+let renderedEnd = -1;
+let virtualFrame: number | undefined;
+
+const changesSpacer = document.createElement('div');
+changesSpacer.className = 'changes-spacer';
+const changesRows = document.createElement('div');
+changesRows.className = 'changes-rows';
+changesContainer.replaceChildren(changesSpacer, changesRows);
+
+function buildRows(): ChangeRow[] {
+  const result: ChangeRow[] = [];
   for (const group of GROUPS) {
     const items = visibleItems(state.items[group.id]);
-    total += items.length;
     if (items.length === 0) continue;
-
-    const section = document.createElement('section');
-    section.className = 'change-group';
-
     const collapsed = state.collapsed.has(group.id);
-    const header = document.createElement('button');
-    header.type = 'button';
-    header.className = 'group-header';
-    header.setAttribute('aria-expanded', String(!collapsed));
-    header.append(icon(group.icon));
-    const title = document.createElement('span');
-    title.className = 'group-title';
-    title.textContent = group.title;
-    const count = document.createElement('span');
-    count.className = 'group-count';
-    count.textContent = String(items.length);
-    header.append(title, count);
-    header.addEventListener('click', () => {
-      if (collapsed) state.collapsed.delete(group.id);
-      else state.collapsed.add(group.id);
-      renderGroups();
+    result.push({
+      type: 'group',
+      group: group.id,
+      title: group.title,
+      icon: group.icon,
+      count: items.length,
+      collapsed,
     });
-    section.append(header);
-
     if (!collapsed) {
-      const list = document.createElement('ul');
-      list.className = 'change-list';
-      for (const item of items) list.append(createFileRow(item, group.id));
-      section.append(list);
+      for (const item of items) result.push({ type: 'file', group: group.id, item });
     }
-    changesContainer.append(section);
   }
+  return result;
+}
 
-  if (total === 0) {
+function renderGroups(): void {
+  rows = buildRows();
+  updateVirtualRows(true);
+}
+
+function updateVirtualRows(force = false): void {
+  changesSpacer.style.height = `${rows.length * ROW_HEIGHT}px`;
+  const scrollTop = changesContainer.scrollTop;
+  const viewport = changesContainer.clientHeight || 1;
+  const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - ROW_BUFFER);
+  const end = Math.min(rows.length, Math.ceil((scrollTop + viewport) / ROW_HEIGHT) + ROW_BUFFER);
+  if (!force && start === renderedStart && end === renderedEnd) return;
+  renderedStart = start;
+  renderedEnd = end;
+  changesRows.style.transform = `translateY(${start * ROW_HEIGHT}px)`;
+  changesRows.replaceChildren();
+
+  if (rows.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty';
     empty.textContent = 'No changes in the working tree.';
-    changesContainer.append(empty);
+    changesRows.append(empty);
+    return;
+  }
+  for (let index = start; index < end; index++) {
+    const row = rows[index];
+    if (!row) continue;
+    changesRows.append(row.type === 'group' ? createGroupHeader(row) : createFileRow(row.item, row.group));
   }
 }
 
+function createGroupHeader(row: Extract<ChangeRow, { type: 'group' }>): HTMLElement {
+  const header = document.createElement('button');
+  header.type = 'button';
+  header.className = 'group-header';
+  header.setAttribute('aria-expanded', String(!row.collapsed));
+  header.append(icon(row.icon));
+  const title = document.createElement('span');
+  title.className = 'group-title';
+  title.textContent = row.title;
+  const count = document.createElement('span');
+  count.className = 'group-count';
+  count.textContent = String(row.count);
+  header.append(title, count);
+  header.addEventListener('click', () => {
+    if (row.collapsed) state.collapsed.delete(row.group);
+    else state.collapsed.add(row.group);
+    renderGroups();
+  });
+  return header;
+}
+
+changesContainer.addEventListener('scroll', () => {
+  if (virtualFrame !== undefined) return;
+  virtualFrame = requestAnimationFrame(() => {
+    virtualFrame = undefined;
+    updateVirtualRows();
+  });
+});
+
+window.addEventListener('resize', () => updateVirtualRows(true));
+
 function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement {
-  const row = document.createElement('li');
+  const row = document.createElement('div');
   row.className = 'file-row';
   if (state.selected?.path === item.path && state.selected?.group === group) row.classList.add('selected');
   row.title = item.originalPath ? `${item.originalPath} → ${item.path}` : item.path;

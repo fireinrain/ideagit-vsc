@@ -21,7 +21,7 @@
 [x] Message / author / branch filters
 [x] Path / date / regex / hide-merge filters (Log UI, removable chips, Clear All)
 [x] Log range / first-parent / topological order
-[x] Virtual scrolling (windowed commit rows with fixed row height)
+[x] Virtual scrolling (Log commit rows + Commit changes list)
 [x] Commit details and changed file list
 [x] Inline diff preview and open native diff
 [x] First-parent default for merges with a parent switcher
