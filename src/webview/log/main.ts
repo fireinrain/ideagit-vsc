@@ -61,6 +61,51 @@ const filterClear = required<HTMLButtonElement>('filter-clear');
 const branchesList = required('branches');
 const commitList = required('commit-list');
 const listFooter = required('list-footer');
+
+// Windowed rendering: the spacer holds the full scroll height while only the
+// visible rows (plus a buffer) are mounted. ROW_HEIGHT is shared with the DAG.
+const ROW_BUFFER = 8;
+const commitSpacer = document.createElement('div');
+commitSpacer.className = 'commit-spacer';
+const commitRows = document.createElement('div');
+commitRows.className = 'commit-rows';
+commitList.replaceChildren(commitSpacer, commitRows);
+let renderedStart = -1;
+let renderedEnd = -1;
+let virtualFrame: number | undefined;
+
+function scheduleVirtualRender(): void {
+  if (virtualFrame !== undefined) return;
+  virtualFrame = requestAnimationFrame(() => {
+    virtualFrame = undefined;
+    updateVirtualList();
+  });
+}
+
+function updateVirtualList(force = false): void {
+  const total = state.commits.length;
+  commitSpacer.style.height = `${total * ROW_HEIGHT}px`;
+  const scrollTop = commitList.scrollTop;
+  const viewport = commitList.clientHeight || 1;
+  const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - ROW_BUFFER);
+  const end = Math.min(total, Math.ceil((scrollTop + viewport) / ROW_HEIGHT) + ROW_BUFFER);
+  if (!force && start === renderedStart && end === renderedEnd) return;
+  renderedStart = start;
+  renderedEnd = end;
+  commitRows.style.transform = `translateY(${start * ROW_HEIGHT}px)`;
+  commitRows.replaceChildren();
+  if (total === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No commits match the current filter.';
+    commitRows.append(empty);
+    return;
+  }
+  for (let index = start; index < end; index++) {
+    const commit = state.commits[index];
+    if (commit) commitRows.append(createCommitRow(commit));
+  }
+}
 const detailsMessage = required('details-message');
 const detailsMeta = required('details-meta');
 const parentSwitch = required('parent-switch');
@@ -252,6 +297,7 @@ filterClear.addEventListener('click', () => {
 });
 
 commitList.addEventListener('scroll', () => {
+  scheduleVirtualRender();
   if (state.loading || !state.hasMore) return;
   if (commitList.scrollTop + commitList.clientHeight >= commitList.scrollHeight - 200) {
     state.loading = true;
@@ -264,6 +310,8 @@ commitList.addEventListener('scroll', () => {
     });
   }
 });
+
+window.addEventListener('resize', () => updateVirtualList(true));
 
 openDiffButton.addEventListener('click', () => {
   if (!state.selectedHash || !state.selectedParent || !state.selectedFile) return;
@@ -503,21 +551,16 @@ function renderLogPage(commits: CommitListEntry[], reset: boolean, hasMore: bool
   listFooter.hidden = !hasMore;
   if (reset) {
     state.commits = [];
-    commitList.replaceChildren();
+    commitList.scrollTop = 0;
   }
   state.commits.push(...commits);
-  for (const commit of commits) commitList.append(createCommitRow(commit));
-  if (reset && commits.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty';
-    empty.textContent = 'No commits match the current filter.';
-    commitList.append(empty);
-  }
+  updateVirtualList(true);
 }
 
 function createCommitRow(commit: CommitListEntry): HTMLElement {
   const row = document.createElement('div');
   row.className = 'commit-row';
+  if (commit.hash === state.selectedHash) row.classList.add('selected');
   row.setAttribute('role', 'option');
   row.tabIndex = 0;
   row.dataset['hash'] = commit.hash;

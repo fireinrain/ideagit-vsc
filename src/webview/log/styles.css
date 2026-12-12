@@ -304,6 +304,18 @@ button:disabled {
   flex: 1;
   overflow: auto;
   padding: 0;
+  position: relative;
+}
+
+.commit-spacer {
+  width: 1px;
+}
+
+.commit-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
 }
 
 .list-footer {

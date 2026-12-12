@@ -228,7 +228,7 @@ button:disabled {
 }
 
 .status-A,
-.status-? {
+.status-untracked {
   color: var(--vscode-gitDecoration-addedResourceForeground, #16a34a);
 }
 

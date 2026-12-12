@@ -17,7 +17,7 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   custom images).
 - Git Log inside the **bottom panel** (the Terminal / Debug Console area):  - repository selector;
   - branches pane (local, remote, tags) that filters the log on click;
-  - paged commit loading (infinite scroll);
+  - paged commit loading (infinite scroll) with windowed virtual scrolling;
   - DAG graph lanes rendered as SVG;
   - branch/tag/remote/HEAD decorations;
   - message, author, branch, path, commit range, date-range and regex filters,

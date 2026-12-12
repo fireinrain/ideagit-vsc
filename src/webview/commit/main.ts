@@ -342,7 +342,7 @@ function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement 
   row.title = item.originalPath ? `${item.originalPath} → ${item.path}` : item.path;
 
   const badge = document.createElement('span');
-  badge.className = `file-status status-${item.status}`;
+  badge.className = item.status === '?' ? 'file-status status-untracked' : `file-status status-${item.status}`;
   badge.textContent = item.status;
 
   const name = document.createElement('span');
