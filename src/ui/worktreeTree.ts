@@ -2,9 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import type { RepositoryRegistry } from '../application/repositoryRegistry';
 import type { RefreshCoordinator } from '../application/refreshCoordinator';
-import type { WorktreeItem, WorktreeService } from '../application/worktreeService';
+import type { WorktreeItem } from '../application/worktreeService';
 import type { RepositoryId } from '../domain/repository/repositoryId';
-import type { Logger } from '../common/logger';
 
 type IconPath = { light: vscode.Uri; dark: vscode.Uri };
 
@@ -58,14 +57,12 @@ export class WorktreeTreeProvider implements vscode.TreeDataProvider<vscode.Tree
 
   constructor(
     private readonly registry: RepositoryRegistry,
-    private readonly worktreeService: WorktreeService,
-    refresh: RefreshCoordinator,
-    private readonly logger: Logger,
+    private readonly refreshCoordinator: RefreshCoordinator,
     private readonly extensionUri: vscode.Uri,
   ) {
     this.disposables.push(
       this.registry.onDidChange(() => this.refresh()),
-      refresh.onDidSnapshot(() => this.scheduleReload()),
+      refreshCoordinator.onDidSnapshot(() => this.scheduleReload()),
     );
   }
 
@@ -99,15 +96,24 @@ export class WorktreeTreeProvider implements vscode.TreeDataProvider<vscode.Tree
     return element;
   }
 
-  private async worktreeNodes(repoId?: RepositoryId): Promise<WorktreeNode[]> {
+  private worktreeNodes(repoId?: RepositoryId): WorktreeNode[] {
     if (!repoId) return [];
-    try {
-      const worktrees = await this.worktreeService.list(repoId);
-      return worktrees.map((worktree) => new WorktreeNode(worktree, this.icon('branch')));
-    } catch (error) {
-      this.logger.error(`Failed to list worktrees for ${repoId}`, error);
-      return [];
-    }
+    const snapshot = this.refreshCoordinator.getSnapshot(repoId);
+    return (snapshot?.worktrees ?? []).map((worktree) => {
+      const item: WorktreeItem = {
+        repoId,
+        path: worktree.path,
+        ref: worktree.ref,
+        main: worktree.main,
+        detached: worktree.detached,
+        locked: worktree.locked,
+        prunable: worktree.prunable,
+      };
+      if (worktree.ref.startsWith('refs/heads/')) {
+        item.branch = worktree.ref.slice('refs/heads/'.length);
+      }
+      return new WorktreeNode(item, this.icon('branch'));
+    });
   }
 
   private icon(name: string): IconPath {

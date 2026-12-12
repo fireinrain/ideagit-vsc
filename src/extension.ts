@@ -99,13 +99,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     context.extensionUri,
   );
   const stashView = vscode.window.createTreeView('ideagit.stashes', { treeDataProvider: stashTree });
-  const worktreeTree = new WorktreeTreeProvider(
-    registry,
-    worktreeService,
-    refreshCoordinator,
-    logger,
-    context.extensionUri,
-  );
+  const worktreeTree = new WorktreeTreeProvider(registry, refreshCoordinator, context.extensionUri);
   const worktreeView = vscode.window.createTreeView('ideagit.worktrees', { treeDataProvider: worktreeTree });
   const changelistTree = new ChangelistTreeProvider(
     registry,

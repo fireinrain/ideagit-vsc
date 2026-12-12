@@ -6,8 +6,9 @@ import type { RepositorySnapshot, RefSummary } from '../domain/repository/reposi
 import type { HeadState } from '../domain/repository/headState';
 import { RepositoryRegistry, type RegisteredRepository } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
+import { shouldIgnoreGitPath } from '../git/watchFilter';
 
-const REFRESH_DEBOUNCE_MS = 200;
+const REFRESH_DEBOUNCE_MS = 500;
 
 /**
  * Builds immutable RepositorySnapshots with a per-repository generation.
@@ -19,7 +20,8 @@ export class RefreshCoordinator implements vscode.Disposable {
   private readonly generations = new Map<RepositoryId, number>();
   private readonly requestSeq = new Map<RepositoryId, number>();
   private readonly timers = new Map<RepositoryId, ReturnType<typeof setTimeout>>();
-  private readonly watchers = new Map<RepositoryId, vscode.FileSystemWatcher>();
+  private readonly watchers = new Map<RepositoryId, vscode.Disposable[]>();
+  private readonly signatures = new Map<RepositoryId, string>();
   private readonly disposables: vscode.Disposable[] = [];
   private readonly _onDidSnapshot = new vscode.EventEmitter<RepositorySnapshot>();
   readonly onDidSnapshot = this._onDidSnapshot.event;
@@ -51,27 +53,38 @@ export class RefreshCoordinator implements vscode.Disposable {
 
   private syncWatchers(): void {
     const alive = new Set(this.registry.all().map((entry) => entry.identity.repoId));
-    for (const [repoId, watcher] of this.watchers) {
+    for (const [repoId, disposables] of this.watchers) {
       if (!alive.has(repoId)) {
-        watcher.dispose();
+        for (const disposable of disposables) disposable.dispose();
         this.watchers.delete(repoId);
         this.snapshots.delete(repoId);
+        this.signatures.delete(repoId);
       }
     }
     for (const entry of this.registry.all()) {
       const repoId = entry.identity.repoId;
       if (this.watchers.has(repoId)) continue;
-      // Watch Git metadata (index, HEAD, refs, operation files) so external
-      // Git clients and terminals are noticed too. The working tree itself is
-      // covered by VS Code editor events, not a full-tree watcher.
-      const watcher = vscode.workspace.createFileSystemWatcher(
-        new vscode.RelativePattern(vscode.Uri.file(entry.identity.commonGitDir), '**'),
-      );
-      const onChange = (): void => this.requestRefresh(repoId);
-      watcher.onDidChange(onChange);
-      watcher.onDidCreate(onChange);
-      watcher.onDidDelete(onChange);
-      this.watchers.set(repoId, watcher);
+      // Watch Git metadata so external Git clients and terminals are noticed.
+      // Events for internal data (objects/logs/locks/...) are dropped: our own
+      // Git commands write them and would otherwise refresh in a loop.
+      const dirs = [...new Set([entry.identity.gitDir, entry.identity.commonGitDir])];
+      const disposables: vscode.Disposable[] = [];
+      for (const dir of dirs) {
+        const watcher = vscode.workspace.createFileSystemWatcher(
+          new vscode.RelativePattern(vscode.Uri.file(dir), '**'),
+        );
+        const onChange = (uri: vscode.Uri): void => {
+          if (shouldIgnoreGitPath(dir, uri.fsPath)) return;
+          this.requestRefresh(repoId);
+        };
+        disposables.push(
+          watcher,
+          watcher.onDidChange(onChange),
+          watcher.onDidCreate(onChange),
+          watcher.onDidDelete(onChange),
+        );
+      }
+      this.watchers.set(repoId, disposables);
       this.requestRefresh(repoId);
     }
   }
@@ -84,6 +97,15 @@ export class RefreshCoordinator implements vscode.Disposable {
     try {
       const snapshot = await this.collect(entry);
       if (this.requestSeq.get(repoId) !== seq) return undefined;
+
+      const signature = snapshotSignature(snapshot);
+      const previous = this.snapshots.get(repoId);
+      if (previous && this.signatures.get(repoId) === signature) {
+        // Nothing observable changed: do not wake every view.
+        return previous;
+      }
+      this.signatures.set(repoId, signature);
+
       const generation = (this.generations.get(repoId) ?? 0) + 1;
       this.generations.set(repoId, generation);
       const result: RepositorySnapshot = { ...snapshot, generation };
@@ -119,6 +141,8 @@ export class RefreshCoordinator implements vscode.Disposable {
         ref: worktree.branch ?? worktree.head ?? '',
         main: index === 0,
         detached: worktree.detached,
+        locked: worktree.locked,
+        prunable: worktree.prunable,
       })),
       operation,
       changes: {
@@ -134,10 +158,28 @@ export class RefreshCoordinator implements vscode.Disposable {
 
   dispose(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
-    for (const watcher of this.watchers.values()) watcher.dispose();
+    for (const disposables of this.watchers.values()) {
+      for (const disposable of disposables) disposable.dispose();
+    }
     for (const disposable of this.disposables) disposable.dispose();
     this._onDidSnapshot.dispose();
   }
+}
+
+/** Stable content signature used to suppress no-op snapshot broadcasts. */
+export function snapshotSignature(snapshot: Omit<RepositorySnapshot, 'generation'>): string {
+  return JSON.stringify({
+    rootPath: snapshot.rootPath,
+    gitDir: snapshot.gitDir,
+    commonGitDir: snapshot.commonGitDir,
+    kind: snapshot.kind,
+    head: snapshot.head,
+    refs: snapshot.refs,
+    remotes: snapshot.remotes,
+    worktrees: snapshot.worktrees,
+    operation: snapshot.operation,
+    changes: snapshot.changes,
+  });
 }
 
 export function mapHead(status: PorcelainStatus): HeadState | { kind: 'unknown' } {

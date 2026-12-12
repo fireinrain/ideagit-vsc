@@ -68,9 +68,12 @@ are canonicalized with `realpath` without changing case. Identity comes from
 
 `RefreshCoordinator` builds a `RepositorySnapshot` per repository with a
 monotonic generation and a request sequence that drops stale async results.
-Status refreshes are debounced and separate from Log refreshes: a file edit
-never reloads the whole Log. Change signals are watchers on Git metadata, VS
-Code document/file events, window focus and manual refresh.
+Git-dir watchers drop events for internal data (`objects/`, `logs/`, `*.lock`,
+…) so the extension's own commands cannot retrigger a refresh loop, and a
+snapshot is only broadcast when its observable content changed. Status
+refreshes are debounced and separate from Log refreshes: a file edit never
+reloads the whole Log. Change signals are Git metadata watchers, VS Code
+document/file events, window focus and manual refresh.
 
 ### ADR-5: Incremental DAG layout in the host
 

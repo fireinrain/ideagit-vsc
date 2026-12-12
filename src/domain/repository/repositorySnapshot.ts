@@ -27,7 +27,14 @@ export interface RepositorySnapshot {
   head: import('../repository/headState').HeadState | { kind: 'unknown' };
   refs: RefSummary[];
   remotes: string[];
-  worktrees: { path: string; ref: string; main: boolean; detached: boolean }[];
+  worktrees: {
+    path: string;
+    ref: string;
+    main: boolean;
+    detached: boolean;
+    locked: boolean;
+    prunable: boolean;
+  }[];
   operation: import('../operation/operationState').OperationState;
   changes: {
     index: number;
