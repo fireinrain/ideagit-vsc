@@ -68,6 +68,7 @@ export class ChangelistTreeProvider implements vscode.TreeDataProvider<vscode.Tr
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly statusCache = new Map<RepositoryId, FileChange[]>();
+  private readonly signatures = new Map<RepositoryId, string>();
   private reloadTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -80,7 +81,19 @@ export class ChangelistTreeProvider implements vscode.TreeDataProvider<vscode.Tr
     this.disposables.push(
       this.registry.onDidChange(() => this.refresh()),
       this.changelistService.onDidChange(() => this.refresh()),
-      refresh.onDidSnapshot(() => this.scheduleReload()),
+      refresh.onDidSnapshot((snapshot) => {
+        // Reloading runs `git status`; doing that for every snapshot (which
+        // our own Git commands also trigger) makes the view's loading
+        // indicator flicker. Only reload when the change summary moved.
+        const commit =
+          snapshot.head.kind === 'attached' || snapshot.head.kind === 'detached'
+            ? snapshot.head.commit
+            : snapshot.head.kind;
+        const signature = `${snapshot.changes.index}|${snapshot.changes.workingTree}|${snapshot.changes.untracked}|${snapshot.changes.merge}|${commit}|${snapshot.operation.kind}`;
+        if (this.signatures.get(snapshot.repoId) === signature) return;
+        this.signatures.set(snapshot.repoId, signature);
+        this.scheduleReload();
+      }),
     );
   }
 
@@ -91,7 +104,7 @@ export class ChangelistTreeProvider implements vscode.TreeDataProvider<vscode.Tr
 
   private scheduleReload(): void {
     if (this.reloadTimer) clearTimeout(this.reloadTimer);
-    this.reloadTimer = setTimeout(() => this.refresh(), 300);
+    this.reloadTimer = setTimeout(() => this.refresh(), 500);
   }
 
   async getChildren(element?: vscode.TreeItem): Promise<vscode.TreeItem[]> {

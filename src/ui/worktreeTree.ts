@@ -55,6 +55,7 @@ export class WorktreeTreeProvider implements vscode.TreeDataProvider<vscode.Tree
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
   private readonly disposables: vscode.Disposable[] = [];
   private reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly signatures = new Map<string, string>();
 
   constructor(
     private readonly registry: RepositoryRegistry,
@@ -65,7 +66,17 @@ export class WorktreeTreeProvider implements vscode.TreeDataProvider<vscode.Tree
   ) {
     this.disposables.push(
       this.registry.onDidChange(() => this.refresh()),
-      refresh.onDidSnapshot(() => this.scheduleReload()),
+      refresh.onDidSnapshot((snapshot) => {
+        // Only reload when worktree-relevant data changed. Unrelated Git
+        // commands also fire snapshots and would otherwise make the view
+        // flicker with its loading indicator.
+        const signature =
+          snapshot.worktrees.map((worktree) => `${worktree.path}|${worktree.ref}|${worktree.main}|${worktree.detached}`).join(';') +
+          `#${snapshot.head.kind === 'attached' ? snapshot.head.branchName : snapshot.head.kind}`;
+        if (this.signatures.get(snapshot.repoId) === signature) return;
+        this.signatures.set(snapshot.repoId, signature);
+        this.scheduleReload();
+      }),
     );
   }
 
@@ -75,7 +86,7 @@ export class WorktreeTreeProvider implements vscode.TreeDataProvider<vscode.Tree
 
   private scheduleReload(): void {
     if (this.reloadTimer) clearTimeout(this.reloadTimer);
-    this.reloadTimer = setTimeout(() => this.refresh(), 300);
+    this.reloadTimer = setTimeout(() => this.refresh(), 500);
   }
 
   async getChildren(element?: vscode.TreeItem): Promise<vscode.TreeItem[]> {
