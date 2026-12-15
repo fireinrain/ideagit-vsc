@@ -18,6 +18,7 @@ import type { FileChange } from '../domain/status/fileChange';
 import type { RepositoryRegistry } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
 import { pickRepository } from './repositoryPicker';
+import { t } from '../common/i18n';
 
 export interface ChangelistTarget {
   repoId: RepositoryId;
@@ -53,17 +54,17 @@ export class ChangelistService implements vscode.Disposable {
     const entry = await pickRepository(this.registry, candidate);
     if (!entry) return;
     const name = await vscode.window.showInputBox({
-      title: 'New Changelist',
-      prompt: 'Changelist name',
+      title: t('New Changelist'),
+      prompt: t('Changelist name'),
       ignoreFocusOut: true,
-      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+      validateInput: (value) => (value.trim() ? undefined : t('Name is required')),
     });
     if (!name) return;
     const repoId = entry.identity.repoId;
     try {
       await this.update(repoId, createChangelist(this.get(repoId), name, `cl-${randomUUID()}`, Date.now()));
     } catch (error) {
-      this.fail('Create changelist failed', error);
+      this.fail(t('Create changelist failed'), error);
     }
   }
 
@@ -71,16 +72,16 @@ export class ChangelistService implements vscode.Disposable {
     const picked = await this.pickList(target);
     if (!picked) return;
     const name = await vscode.window.showInputBox({
-      title: 'Rename Changelist',
+      title: t('Rename Changelist'),
       value: picked.list.name,
       ignoreFocusOut: true,
-      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+      validateInput: (value) => (value.trim() ? undefined : t('Name is required')),
     });
     if (!name) return;
     try {
       await this.update(picked.repoId, renameChangelist(this.get(picked.repoId), picked.list.id, name, Date.now()));
     } catch (error) {
-      this.fail('Rename changelist failed', error);
+      this.fail(t('Rename changelist failed'), error);
     }
   }
 
@@ -88,19 +89,19 @@ export class ChangelistService implements vscode.Disposable {
     const picked = await this.pickList(target);
     if (!picked) return;
     if (picked.list.isDefault) {
-      void vscode.window.showInformationMessage('The default changelist cannot be deleted.');
+      void vscode.window.showInformationMessage(t('The default changelist cannot be deleted.'));
       return;
     }
     const confirmation = await vscode.window.showWarningMessage(
-      `Delete changelist '${picked.list.name}'? Its files move to the default changelist.`,
+      t("Delete changelist '{0}'? Its files move to the default changelist.", picked.list.name),
       { modal: true },
-      'Delete',
+      t('Delete'),
     );
-    if (confirmation !== 'Delete') return;
+    if (confirmation !== t('Delete')) return;
     try {
       await this.update(picked.repoId, deleteChangelist(this.get(picked.repoId), picked.list.id, Date.now()));
     } catch (error) {
-      this.fail('Delete changelist failed', error);
+      this.fail(t('Delete changelist failed'), error);
     }
   }
 
@@ -110,7 +111,7 @@ export class ChangelistService implements vscode.Disposable {
     try {
       await this.update(picked.repoId, setActiveChangelist(this.get(picked.repoId), picked.list.id));
     } catch (error) {
-      this.fail('Set active changelist failed', error);
+      this.fail(t('Set active changelist failed'), error);
     }
   }
 
@@ -128,7 +129,7 @@ export class ChangelistService implements vscode.Disposable {
           description: change.originalPath ? `renamed from ${change.originalPath}` : undefined,
           path: change.path,
         })),
-        { placeHolder: 'File to move' },
+        { placeHolder: t('File to move') },
       );
       if (!picked) return;
       filePath = picked.path;
@@ -138,16 +139,16 @@ export class ChangelistService implements vscode.Disposable {
     const targetList = await vscode.window.showQuickPick(
       state.lists.map((list) => ({
         label: list.name,
-        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        description: list.isDefault ? t('default') : list.id === state.activeId ? t('active') : undefined,
         list,
       })),
-      { placeHolder: `Move ${filePath} to changelist` },
+      { placeHolder: t('Move {0} to changelist', filePath) },
     );
     if (!targetList) return;
     try {
       await this.update(repoId, assignPath(state, filePath, targetList.list.id));
     } catch (error) {
-      this.fail('Move file failed', error);
+      this.fail(t('Move file failed'), error);
     }
   }
 
@@ -181,10 +182,10 @@ export class ChangelistService implements vscode.Disposable {
     const picked = await vscode.window.showQuickPick(
       state.lists.map((list) => ({
         label: list.name,
-        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        description: list.isDefault ? t('default') : list.id === state.activeId ? t('active') : undefined,
         list,
       })),
-      { placeHolder: 'Select changelist' },
+      { placeHolder: t('Select changelist') },
     );
     return picked ? { repoId: entry.identity.repoId, list: picked.list } : undefined;
   }
@@ -197,7 +198,7 @@ export class ChangelistService implements vscode.Disposable {
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
-    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, error instanceof Error ? error.message : String(error)));
   }
 
   dispose(): void {

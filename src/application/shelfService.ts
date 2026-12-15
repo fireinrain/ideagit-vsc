@@ -5,6 +5,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { ShelfStore, shelfPatchFileName, shelfTitleFromFileName, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
+import { t } from '../common/i18n';
 import type { ChangelistService } from './changelistService';
 import type { ChangelistRecord } from '../domain/changelist/changelistState';
 import { splitPatchByFile, type NamedFilePatch } from '../git/parsers/unifiedDiff';
@@ -37,7 +38,7 @@ export class ShelfService implements vscode.Disposable {
 
     const baseCommit = await entry.git.headCommit();
     if (!baseCommit) {
-      void vscode.window.showInformationMessage('Shelf requires at least one commit in the repository.');
+      void vscode.window.showInformationMessage(t('Shelf requires at least one commit in the repository.'));
       return;
     }
 
@@ -47,7 +48,7 @@ export class ShelfService implements vscode.Disposable {
     );
     if (candidates.length === 0) {
       void vscode.window.showInformationMessage(
-        'No tracked changes to shelve. Untracked and conflicted files are not supported yet.',
+        t('No tracked changes to shelve. Untracked and conflicted files are not supported yet.'),
       );
       return;
     }
@@ -55,16 +56,16 @@ export class ShelfService implements vscode.Disposable {
     const picked = await vscode.window.showQuickPick(
       candidates.map((change) => ({
         label: change.path,
-        description: change.originalPath ? `renamed from ${change.originalPath}` : undefined,
+        description: change.originalPath ? t('renamed from {0}', change.originalPath) : undefined,
         path: change.path,
       })),
-      { canPickMany: true, placeHolder: 'Files to shelve' },
+      { canPickMany: true, placeHolder: t('Files to shelve') },
     );
     if (!picked || picked.length === 0) return;
     const paths = [...new Set(picked.map((item) => item.path))];
 
     const title = await vscode.window.showInputBox({
-      title: 'Shelf name',
+      title: t('Shelf name'),
       value: `Shelf ${new Date().toLocaleString()}`,
       ignoreFocusOut: true,
       validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
@@ -73,7 +74,7 @@ export class ShelfService implements vscode.Disposable {
 
     const patch = await entry.git.diffAgainstHead(paths);
     if (!patch.trim()) {
-      void vscode.window.showInformationMessage('The selected files have no changes against HEAD.');
+      void vscode.window.showInformationMessage(t('The selected files have no changes against HEAD.'));
       return;
     }
     const hasBinary = patch.includes('GIT binary patch');
@@ -88,7 +89,7 @@ export class ShelfService implements vscode.Disposable {
       ...(status.branch.head && status.branch.head !== '(detached)' ? { branch: status.branch.head } : {}),
     });
     this._onDidChange.fire();
-    vscode.window.setStatusBarMessage(`Shelf '${metadata.title}' created`, 3000);
+    vscode.window.setStatusBarMessage(t("Shelf '{0}' created", metadata.title), 3000);
   }
 
   async apply(entry?: ShelfEntry): Promise<void> {
@@ -96,7 +97,7 @@ export class ShelfService implements vscode.Disposable {
     if (!shelf) return;
     const repo = this.registry.get(shelf.repoId as RepositoryId);
     if (!repo) {
-      void vscode.window.showErrorMessage('The repository for this shelf is not open in this workspace.');
+      void vscode.window.showErrorMessage(t('The repository for this shelf is not open in this workspace.'));
       return;
     }
     const patch = await this.store.readPatch(shelf);
@@ -104,23 +105,23 @@ export class ShelfService implements vscode.Disposable {
     if (!target) return;
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath} and assign its files to '${target.name}'? The shelf is kept.`,
+      t("Apply shelf '{0}' to {1} and assign its files to '{2}'? The shelf is kept.", shelf.title, repo.identity.rootPath, target.name),
       { modal: true },
-      'Apply',
+      t('Apply'),
     );
-    if (confirmation !== 'Apply') return;
+    if (confirmation !== t('Apply')) return;
 
     try {
       await repo.git.applyPatch(patch);
     } catch (error) {
       // The shelf is never deleted on failure.
-      this.fail('Apply shelf failed (the shelf was kept)', error);
+      this.fail(t('Apply shelf failed (the shelf was kept)'), error);
       return;
     }
     // Metadata assignment only happens after a successful apply.
     await this.changelists.assignFiles(shelf.repoId as RepositoryId, shelf.includedPaths, target.id);
     await this.refresh.refresh(repo.identity.repoId);
-    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied to '${target.name}'. It was kept.`);
+    void vscode.window.showInformationMessage(t("Shelf '{0}' applied to '{1}'. It was kept.", shelf.title, target.name));
   }
 
   /** Applies a single file from a shelf; the shelf is always kept. */
@@ -129,7 +130,7 @@ export class ShelfService implements vscode.Disposable {
     if (!shelf) return;
     const repo = this.registry.get(shelf.repoId as RepositoryId);
     if (!repo) {
-      void vscode.window.showErrorMessage('The repository for this shelf is not open in this workspace.');
+      void vscode.window.showErrorMessage(t('The repository for this shelf is not open in this workspace.'));
       return;
     }
     const file = await this.pickShelfFile(shelf);
@@ -138,22 +139,22 @@ export class ShelfService implements vscode.Disposable {
     if (!target) return;
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Apply '${file.path}' from shelf '${shelf.title}' to ${repo.identity.rootPath} and assign it to '${target.name}'? The shelf is kept.`,
+      t("Apply '{0}' from shelf '{1}' to {2} and assign it to '{3}'? The shelf is kept.", file.path, shelf.title, repo.identity.rootPath, target.name),
       { modal: true },
-      'Apply',
+      t('Apply'),
     );
-    if (confirmation !== 'Apply') return;
+    if (confirmation !== t('Apply')) return;
 
     try {
       await repo.git.applyPatch(file.patch);
     } catch (error) {
-      this.fail('Apply shelf file failed (the shelf was kept)', error);
+      this.fail(t('Apply shelf file failed (the shelf was kept)'), error);
       return;
     }
     await this.changelists.assignFiles(shelf.repoId as RepositoryId, [file.path], target.id);
     await this.refresh.refresh(repo.identity.repoId);
     void vscode.window.showInformationMessage(
-      `'${file.path}' applied from shelf '${shelf.title}' to '${target.name}'. The shelf was kept.`,
+      t("'{0}' applied from shelf '{1}' to '{2}'. The shelf was kept.", file.path, shelf.title, target.name),
     );
   }
 
@@ -164,8 +165,8 @@ export class ShelfService implements vscode.Disposable {
 
     const picked = await vscode.window.showOpenDialog({
       canSelectMany: false,
-      openLabel: 'Import Patch',
-      filters: { 'Patch file': ['patch', 'diff'] },
+      openLabel: t('Import Patch'),
+      filters: { [t('Patch file')]: ['patch', 'diff'] },
     });
     const file = picked?.[0];
     if (!file) return;
@@ -174,24 +175,24 @@ export class ShelfService implements vscode.Disposable {
     try {
       const bytes = await vscode.workspace.fs.readFile(file);
       if (bytes.byteLength > 5 * 1024 * 1024) {
-        void vscode.window.showErrorMessage('Patch is too large (max 5 MB).');
+        void vscode.window.showErrorMessage(t('Patch is too large (max 5 MB).'));
         return;
       }
       content = Buffer.from(bytes).toString('utf8');
     } catch (error) {
-      this.fail('Cannot read patch', error);
+      this.fail(t('Cannot read patch'), error);
       return;
     }
 
     const files = splitPatchByFile(content);
     if (files.length === 0) {
-      void vscode.window.showErrorMessage('The file does not contain an applicable Git patch.');
+      void vscode.window.showErrorMessage(t('The file does not contain an applicable Git patch.'));
       return;
     }
 
     const title = await vscode.window.showInputBox({
-      title: 'Import Patch as Shelf',
-      prompt: 'Shelf name',
+      title: t('Import Patch as Shelf'),
+      prompt: t('Shelf name'),
       value: shelfTitleFromFileName(file.path),
       ignoreFocusOut: true,
       validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
@@ -214,12 +215,12 @@ export class ShelfService implements vscode.Disposable {
         ...(status.branch.head && status.branch.head !== '(detached)' ? { branch: status.branch.head } : {}),
       });
     } catch (error) {
-      this.fail('Import patch failed', error);
+      this.fail(t('Import patch failed'), error);
       return;
     }
     this._onDidChange.fire();
     void vscode.window.showInformationMessage(
-      `Imported ${files.length} file(s) into shelf '${title.trim()}'.`,
+      t("Imported {0} file(s) into shelf '{1}'.", files.length, title.trim()),
     );
   }
 
@@ -229,7 +230,7 @@ export class ShelfService implements vscode.Disposable {
     if (!shelf) return;
     const files = splitPatchByFile(await this.store.readPatch(shelf));
     if (files.length === 0) {
-      void vscode.window.showInformationMessage('This shelf contains no applicable file changes.');
+      void vscode.window.showInformationMessage(t('This shelf contains no applicable file changes.'));
       return;
     }
 
@@ -240,13 +241,13 @@ export class ShelfService implements vscode.Disposable {
       const picked = await vscode.window.showQuickPick(
         [
           {
-            label: 'All files',
-            description: `${files.length} files`,
+            label: t('All files'),
+            description: t('{0} files', files.length),
             patch: files.map((file) => file.patch).join(''),
           },
-          ...files.map((file) => ({ label: file.path, description: 'single file', patch: file.patch })),
+          ...files.map((file) => ({ label: file.path, description: t('single file'), patch: file.patch })),
         ],
-        { placeHolder: `Export from shelf '${shelf.title}'` },
+        { placeHolder: t("Export from shelf '{0}'", shelf.title) },
       );
       if (!picked) return;
       content = picked.patch;
@@ -255,17 +256,18 @@ export class ShelfService implements vscode.Disposable {
     const fileName = shelfPatchFileName(shelf.title, Date.now());
     const folder = vscode.workspace.workspaceFolders?.[0];
     const options: vscode.SaveDialogOptions = {
-      filters: { 'Patch file': ['patch', 'diff'] },
-      saveLabel: 'Export Patch',
+      filters: { [t('Patch file')]: ['patch', 'diff'] },
+      saveLabel: t('Export Patch'),
       ...(folder ? { defaultUri: vscode.Uri.joinPath(folder.uri, fileName) } : {}),
     };
     const target = await vscode.window.showSaveDialog(options);
     if (!target) return;
     await vscode.workspace.fs.writeFile(target, Buffer.from(content, 'utf8'));
-    void vscode.window.showInformationMessage(`Shelf exported to ${target.fsPath}`);
+    void vscode.window.showInformationMessage(t('Shelf exported to {0}', target.fsPath));
   }
 
-  async preview(entry?: ShelfEntry): Promise<void> {    const shelf = await this.pickShelf(entry);
+  async preview(entry?: ShelfEntry): Promise<void> {
+    const shelf = await this.pickShelf(entry);
     if (!shelf) return;
     const file = await this.pickShelfFile(shelf);
     if (!file) return;
@@ -277,14 +279,14 @@ export class ShelfService implements vscode.Disposable {
     const shelf = await this.pickShelf(entry);
     if (!shelf) return;
     const confirmation = await vscode.window.showWarningMessage(
-      `Delete shelf '${shelf.title}'? This cannot be undone.`,
+      t("Delete shelf '{0}'? This cannot be undone.", shelf.title),
       { modal: true },
-      'Delete',
+      t('Delete'),
     );
-    if (confirmation !== 'Delete') return;
+    if (confirmation !== t('Delete')) return;
     await this.store.delete(shelf);
     this._onDidChange.fire();
-    vscode.window.setStatusBarMessage('Shelf deleted', 3000);
+    vscode.window.setStatusBarMessage(t('Shelf deleted'), 3000);
   }
 
   private async chooseChangelist(repoId: RepositoryId): Promise<ChangelistRecord | undefined> {
@@ -292,10 +294,10 @@ export class ShelfService implements vscode.Disposable {
     const picked = await vscode.window.showQuickPick(
       state.lists.map((list) => ({
         label: list.name,
-        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        description: list.isDefault ? t('default') : list.id === state.activeId ? t('active') : undefined,
         list,
       })),
-      { placeHolder: 'Assign the restored files to changelist' },
+      { placeHolder: t('Assign the restored files to changelist') },
     );
     return picked?.list;
   }
@@ -303,13 +305,13 @@ export class ShelfService implements vscode.Disposable {
   private async pickShelfFile(shelf: ShelfEntry): Promise<NamedFilePatch | undefined> {
     const files = splitPatchByFile(await this.store.readPatch(shelf));
     if (files.length === 0) {
-      void vscode.window.showInformationMessage('This shelf contains no applicable file changes.');
+      void vscode.window.showInformationMessage(t('This shelf contains no applicable file changes.'));
       return undefined;
     }
     if (files.length === 1) return files[0];
     const picked = await vscode.window.showQuickPick(
-      files.map((file) => ({ label: file.path, description: 'changed file', file })),
-      { placeHolder: `File from shelf '${shelf.title}'` },
+      files.map((file) => ({ label: file.path, description: t('changed file'), file })),
+      { placeHolder: t("File from shelf '{0}'", shelf.title) },
     );
     return picked?.file;
   }
@@ -318,24 +320,24 @@ export class ShelfService implements vscode.Disposable {
     if (entry) return entry;
     const all = await this.store.list();
     if (all.length === 0) {
-      void vscode.window.showInformationMessage('No shelves.');
+      void vscode.window.showInformationMessage(t('No shelves.'));
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
       all.map((shelf) => ({
         label: shelf.title,
-        description: `${shelf.includedPaths.length} file(s)`,
+        description: t('{0} file(s)', shelf.includedPaths.length),
         detail: shelf.repositoryRoot,
         shelf,
       })),
-      { placeHolder: 'Select shelf' },
+      { placeHolder: t('Select shelf') },
     );
     return picked?.shelf;
   }
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
-    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, error instanceof Error ? error.message : String(error)));
   }
 
   dispose(): void {
