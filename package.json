@@ -147,6 +147,24 @@
         }
       },
       {
+        "command": "ideagit.openRepositoryPage",
+        "title": "Open Repository Page",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.openCommitPage",
+        "title": "Open Commit on Remote",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.push",
         "title": "Push",
         "category": "IdeaGit",

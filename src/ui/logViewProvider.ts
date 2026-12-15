@@ -330,6 +330,10 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       await this.compareWithLocal(hash);
       return;
     }
+    if (action === 'openRemoteCommit') {
+      await vscode.commands.executeCommand('ideagit.openCommitPage', repoId, hash);
+      return;
+    }
     const label = action === 'checkout' ? 'Checking out…' : action === 'createBranch' ? 'Creating branch…' : 'Copying…';
     this.setBusy(true, label);
     let changed = false;

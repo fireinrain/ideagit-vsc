@@ -349,7 +349,15 @@ window.addEventListener('blur', closeCommitMenu);
 
 interface MenuItem {
   label: string;
-  action: 'copyHash' | 'checkout' | 'createBranch' | 'interactiveRebase' | 'createTag' | 'resetHere' | 'compareWithLocal';
+  action:
+    | 'copyHash'
+    | 'checkout'
+    | 'createBranch'
+    | 'interactiveRebase'
+    | 'createTag'
+    | 'resetHere'
+    | 'compareWithLocal'
+    | 'openRemoteCommit';
 }
 
 const MENU_ITEMS: MenuItem[] = [
@@ -360,6 +368,7 @@ const MENU_ITEMS: MenuItem[] = [
   { label: 'Interactive Rebase from Here…', action: 'interactiveRebase' },
   { label: 'Reset Current Branch Here…', action: 'resetHere' },
   { label: 'Compare with Local', action: 'compareWithLocal' },
+  { label: 'Open Commit on Remote', action: 'openRemoteCommit' },
 ];
 
 interface MenuEntry {

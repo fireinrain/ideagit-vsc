@@ -97,6 +97,14 @@ export class GitRepository {
       .filter((line) => line.length > 0);
   }
 
+  /** Configured URL for a remote; undefined when the remote does not exist. */
+  async remoteUrl(name: string): Promise<string | undefined> {
+    const result = await this.runner.run({ args: ['remote', 'get-url', name], cwd: this.rootPath });
+    if (result.exitCode === 0) return result.stdout.toString('utf8').trim() || undefined;
+    if (result.exitCode === 2) return undefined;
+    throw new GitCommandError(classifyGitFailure(result.exitCode, result.stderr.toString('utf8')));
+  }
+
   async worktrees(): Promise<WorktreeListEntry[]> {
     const result = await this.exec(['worktree', 'list', '--porcelain']);
     return parseWorktreeList(result.stdout.toString('utf8'));

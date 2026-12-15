@@ -56,7 +56,8 @@ export type CommitAction =
   | 'interactiveRebase'
   | 'createTag'
   | 'resetHere'
-  | 'compareWithLocal';
+  | 'compareWithLocal'
+  | 'openRemoteCommit';
 
 // ---------------------------------------------------------------------------
 // Webview -> Host
@@ -161,6 +162,7 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
         'createTag',
         'resetHere',
         'compareWithLocal',
+        'openRemoteCommit',
       ];
       if (!allowed.includes(action as CommitAction)) return undefined;
       return { ...base, type, payload: { hash, action: action as CommitAction } };

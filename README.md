@@ -102,6 +102,9 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   persisted in `workspaceState`.
 - IDEA-style default shortcuts for opening the Log and Commit views; they are
   normal VS Code keybindings and can be changed in Keyboard Shortcuts.
+- Hosting links: open the repository or a commit on GitHub/GitLab/Bitbucket
+  (or any host) from the remote URL, without an account. Credentials embedded
+  in a remote URL are discarded.
 - IntelliJ Platform icons for the UI (see `resources/icons/README.md`).
 
 ## Requirements
@@ -131,6 +134,8 @@ run `IdeaGit: Open Git Log`.
 | `IdeaGit: Fetch All Repositories` | Fetch every repository in the workspace |
 | `IdeaGit: Pull All Repositories` | Pull every repository that has an upstream |
 | `IdeaGit: Push All Repositories` | Push every repository that has an upstream (never force) |
+| `IdeaGit: Open Repository Page` | Open the remote's web page |
+| `IdeaGit: Open Commit on Remote` | Open a commit's web page |
 | `IdeaGit: Pull` | Pull the current branch with an explicit strategy |
 | `IdeaGit: Push` | Push the current branch (never forced) |
 | `IdeaGit: Continue Operation` | Continue a conflicted merge/rebase/cherry-pick/revert |

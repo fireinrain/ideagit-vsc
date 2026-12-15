@@ -37,6 +37,7 @@ export class CommitActionsService {
         return this.resetHere(repoId, hash);
       case 'interactiveRebase':
       case 'compareWithLocal':
+      case 'openRemoteCommit':
         // Handled by the Log view (command delegation / native diff).
         return false;
     }

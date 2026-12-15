@@ -24,6 +24,7 @@ import { BranchService } from './application/branchService';
 import { FileHistoryController } from './ui/fileHistoryController';
 import { CompareController } from './ui/compareController';
 import { InteractiveRebaseService } from './application/interactiveRebaseService';
+import { HostingService } from './application/hostingService';
 import { CommitCheckRegistry, CommitChecksService, IndexCommitCheck } from './application/commitCheckRegistry';
 import { DiagnosticsService } from './application/diagnosticsService';
 import type { IdeaGitApi } from './api';
@@ -77,6 +78,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const fileHistory = new FileHistoryController(registry, logger);
   const compareController = new CompareController(registry, refreshCoordinator, logger);
   const interactiveRebase = new InteractiveRebaseService(registry, refreshCoordinator, logger);
+  const hostingService = new HostingService(registry, logger);
   const commitCheckRegistry = new CommitCheckRegistry();
   commitCheckRegistry.register(new IndexCommitCheck());
   const commitChecks = new CommitChecksService(commitCheckRegistry);
@@ -316,6 +318,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.blame', (uri?: vscode.Uri) => fileHistory.showBlame(uri)),
     vscode.commands.registerCommand('ideagit.compareRefs', (node?: BranchNode) =>
       compareController.compare(node ? { repoId: node.repoId, ref: node.ref.shortName } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.openRepositoryPage', (repoId?: string) =>
+      hostingService.openRepositoryPage(repoId as RepositoryId | undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.openCommitPage', (repoId?: string, hash?: string) =>
+      hostingService.openCommitPage(repoId as RepositoryId | undefined, hash),
     ),
     vscode.commands.registerCommand(
       'ideagit.interactiveRebase',
