@@ -6,6 +6,8 @@ import type { Logger } from '../common/logger';
 import { ShelfStore, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
 import type { ChangelistService } from './changelistService';
+import type { ChangelistRecord } from '../domain/changelist/changelistState';
+import { splitPatchByFile, type NamedFilePatch } from '../git/parsers/unifiedDiff';
 
 /**
  * Shelf workflow: a plugin-managed patch snapshot, deliberately different from
@@ -98,19 +100,11 @@ export class ShelfService implements vscode.Disposable {
       return;
     }
     const patch = await this.store.readPatch(shelf);
-    const changelistState = this.changelists.get(shelf.repoId as RepositoryId);
-    const target = await vscode.window.showQuickPick(
-      changelistState.lists.map((list) => ({
-        label: list.name,
-        description: list.isDefault ? 'default' : list.id === changelistState.activeId ? 'active' : undefined,
-        list,
-      })),
-      { placeHolder: 'Assign the restored files to changelist' },
-    );
+    const target = await this.chooseChangelist(shelf.repoId as RepositoryId);
     if (!target) return;
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath} and assign its files to '${target.list.name}'? The shelf is kept.`,
+      `Apply shelf '${shelf.title}' to ${repo.identity.rootPath} and assign its files to '${target.name}'? The shelf is kept.`,
       { modal: true },
       'Apply',
     );
@@ -124,16 +118,51 @@ export class ShelfService implements vscode.Disposable {
       return;
     }
     // Metadata assignment only happens after a successful apply.
-    await this.changelists.assignFiles(shelf.repoId as RepositoryId, shelf.includedPaths, target.list.id);
+    await this.changelists.assignFiles(shelf.repoId as RepositoryId, shelf.includedPaths, target.id);
     await this.refresh.refresh(repo.identity.repoId);
-    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied to '${target.list.name}'. It was kept.`);
+    void vscode.window.showInformationMessage(`Shelf '${shelf.title}' applied to '${target.name}'. It was kept.`);
+  }
+
+  /** Applies a single file from a shelf; the shelf is always kept. */
+  async applyFile(entry?: ShelfEntry): Promise<void> {
+    const shelf = await this.pickShelf(entry);
+    if (!shelf) return;
+    const repo = this.registry.get(shelf.repoId as RepositoryId);
+    if (!repo) {
+      void vscode.window.showErrorMessage('The repository for this shelf is not open in this workspace.');
+      return;
+    }
+    const file = await this.pickShelfFile(shelf);
+    if (!file) return;
+    const target = await this.chooseChangelist(shelf.repoId as RepositoryId);
+    if (!target) return;
+
+    const confirmation = await vscode.window.showWarningMessage(
+      `Apply '${file.path}' from shelf '${shelf.title}' to ${repo.identity.rootPath} and assign it to '${target.name}'? The shelf is kept.`,
+      { modal: true },
+      'Apply',
+    );
+    if (confirmation !== 'Apply') return;
+
+    try {
+      await repo.git.applyPatch(file.patch);
+    } catch (error) {
+      this.fail('Apply shelf file failed (the shelf was kept)', error);
+      return;
+    }
+    await this.changelists.assignFiles(shelf.repoId as RepositoryId, [file.path], target.id);
+    await this.refresh.refresh(repo.identity.repoId);
+    void vscode.window.showInformationMessage(
+      `'${file.path}' applied from shelf '${shelf.title}' to '${target.name}'. The shelf was kept.`,
+    );
   }
 
   async preview(entry?: ShelfEntry): Promise<void> {
     const shelf = await this.pickShelf(entry);
     if (!shelf) return;
-    const patch = await this.store.readPatch(shelf);
-    const document = await vscode.workspace.openTextDocument({ language: 'diff', content: patch });
+    const file = await this.pickShelfFile(shelf);
+    if (!file) return;
+    const document = await vscode.workspace.openTextDocument({ language: 'diff', content: file.patch });
     await vscode.window.showTextDocument(document, { preview: true });
   }
 
@@ -149,6 +178,33 @@ export class ShelfService implements vscode.Disposable {
     await this.store.delete(shelf);
     this._onDidChange.fire();
     vscode.window.setStatusBarMessage('Shelf deleted', 3000);
+  }
+
+  private async chooseChangelist(repoId: RepositoryId): Promise<ChangelistRecord | undefined> {
+    const state = this.changelists.get(repoId);
+    const picked = await vscode.window.showQuickPick(
+      state.lists.map((list) => ({
+        label: list.name,
+        description: list.isDefault ? 'default' : list.id === state.activeId ? 'active' : undefined,
+        list,
+      })),
+      { placeHolder: 'Assign the restored files to changelist' },
+    );
+    return picked?.list;
+  }
+
+  private async pickShelfFile(shelf: ShelfEntry): Promise<NamedFilePatch | undefined> {
+    const files = splitPatchByFile(await this.store.readPatch(shelf));
+    if (files.length === 0) {
+      void vscode.window.showInformationMessage('This shelf contains no applicable file changes.');
+      return undefined;
+    }
+    if (files.length === 1) return files[0];
+    const picked = await vscode.window.showQuickPick(
+      files.map((file) => ({ label: file.path, description: 'changed file', file })),
+      { placeHolder: `File from shelf '${shelf.title}'` },
+    );
+    return picked?.file;
   }
 
   private async pickShelf(entry?: ShelfEntry): Promise<ShelfEntry | undefined> {

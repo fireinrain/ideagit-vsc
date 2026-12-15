@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPatchWithHunks, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
+import { buildPatchWithHunks, splitPatchByFile, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
 
 const PATCH = [
   'diff --git a/a.txt b/a.txt',
@@ -51,5 +51,40 @@ describe('unifiedDiff', () => {
     const files = splitUnifiedDiff(multi);
     expect(files).toHaveLength(2);
     expect(files[1]?.hunks).toHaveLength(1);
+  });
+
+  it('splits a multi-file patch into applicable per-file patches', () => {
+    const multi = [
+      'diff --git a/keep.ts b/keep.ts',
+      '--- a/keep.ts',
+      '+++ b/keep.ts',
+      '@@ -1 +1 @@',
+      '-a',
+      '+b',
+      'diff --git a/old.ts b/new.ts',
+      'similarity index 100%',
+      'rename from old.ts',
+      'rename to new.ts',
+      'diff --git a/added.ts b/added.ts',
+      'new file mode 100644',
+      '--- /dev/null',
+      '+++ b/added.ts',
+      '@@ -0,0 +1 @@',
+      '+hello',
+      'diff --git a/removed.ts b/removed.ts',
+      'deleted file mode 100644',
+      '--- a/removed.ts',
+      '+++ /dev/null',
+      '@@ -1 +0,0 @@',
+      '-gone',
+      '',
+    ].join('\n');
+
+    const parts = splitPatchByFile(multi);
+    expect(parts.map((part) => part.path)).toEqual(['keep.ts', 'new.ts', 'added.ts', 'removed.ts']);
+    expect(parts[0]?.patch).toContain('+b');
+    expect(parts[0]?.patch).not.toContain('added.ts');
+    expect(parts[2]?.patch).toContain('+hello');
+    expect(parts[3]?.patch).toContain('-gone');
   });
 });

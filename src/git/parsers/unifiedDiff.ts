@@ -51,3 +51,46 @@ export function buildPatchWithHunks(file: FileDiff, indices: readonly number[]):
   if (parts.length === file.headerLines.length) return '';
   return `${parts.join('\n').replace(/\n+$/, '')}\n`;
 }
+
+export interface NamedFilePatch {
+  path: string;
+  patch: string;
+}
+
+/**
+ * Splits a multi-file patch into independently applicable per-file patches.
+ * The path is the post-image path (rename target, new file name), falling back
+ * to the pre-image for deletions.
+ */
+export function splitPatchByFile(patch: string): NamedFilePatch[] {
+  const result: NamedFilePatch[] = [];
+  for (const file of splitUnifiedDiff(patch)) {
+    const path = filePathOf(file);
+    if (!path) continue;
+    const text =
+      file.hunks.length === 0
+        ? `${file.headerLines.join('\n')}\n`
+        : buildPatchWithHunks(
+            file,
+            file.hunks.map((hunk) => hunk.index),
+          );
+    if (text.trim()) result.push({ path, patch: text });
+  }
+  return result;
+}
+
+function filePathOf(file: FileDiff): string | undefined {
+  const strip = (line: string | undefined): string | undefined => {
+    if (!line) return undefined;
+    let value = line.slice(4).trim();
+    if (value === '/dev/null') return undefined;
+    if (value.startsWith('a/') || value.startsWith('b/')) value = value.slice(2);
+    return value || undefined;
+  };
+  const header = file.headerLines;
+  const path = strip(header.find((line) => line.startsWith('+++ '))) ?? strip(header.find((line) => line.startsWith('--- ')));
+  if (path) return path;
+  const gitLine = header.find((line) => line.startsWith('diff --git '));
+  const match = gitLine ? /^diff --git a\/(.+) b\/(.+)$/.exec(gitLine) : null;
+  return match?.[2];
+}

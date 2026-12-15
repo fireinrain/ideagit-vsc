@@ -363,6 +363,15 @@
         }
       },
       {
+        "command": "ideagit.shelf.applyFile",
+        "title": "Apply File from Shelf",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/diff.svg",
+          "dark": "resources/icons/diff_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.shelf.refresh",
         "title": "Refresh Shelves",
         "category": "IdeaGit",
@@ -674,9 +683,14 @@
           "group": "inline@2"
         },
         {
-          "command": "ideagit.shelf.delete",
+          "command": "ideagit.shelf.applyFile",
           "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
           "group": "inline@3"
+        },
+        {
+          "command": "ideagit.shelf.delete",
+          "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
+          "group": "inline@4"
         },
         {
           "command": "ideagit.branch.checkout",
