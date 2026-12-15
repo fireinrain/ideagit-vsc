@@ -177,6 +177,13 @@ run `IdeaGit: Open Git Log`.
 
 These avoid VS Code's default shortcuts and can be reconfigured.
 
+## Localization
+
+- Package contributions (commands, views, settings, welcome pages) are
+  localized through `package.nls.json` and `package.nls.zh-cn.json`.
+- Runtime notifications and webview strings are still English only (see
+  `checklist.txt`).
+
 ## Development
 
 ```bash

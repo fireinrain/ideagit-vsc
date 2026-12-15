@@ -30,14 +30,14 @@
       "activitybar": [
         {
           "id": "ideagit",
-          "title": "IdeaGit",
+          "title": "%ideagit.container.ideagit.title%",
           "icon": "resources/icons/gitActivity.svg"
         }
       ],
       "panel": [
         {
           "id": "ideagitPanel",
-          "title": "IdeaGit",
+          "title": "%ideagit.container.ideagitPanel.title%",
           "icon": "resources/icons/gitActivity.svg"
         }
       ]
@@ -46,46 +46,46 @@
       "ideagit": [
         {
           "id": "ideagit.repositories",
-          "name": "Repositories"
+          "name": "%ideagit.view.ideagit.repositories.name%"
         },
         {
           "id": "ideagit.branches",
-          "name": "Branches"
+          "name": "%ideagit.view.ideagit.branches.name%"
         },
         {
           "type": "webview",
           "id": "ideagit.commit",
-          "name": "Commit"
+          "name": "%ideagit.view.ideagit.commit.name%"
         },
         {
           "id": "ideagit.stashes",
-          "name": "Stashes"
+          "name": "%ideagit.view.ideagit.stashes.name%"
         },
         {
           "id": "ideagit.worktrees",
-          "name": "Worktrees"
+          "name": "%ideagit.view.ideagit.worktrees.name%"
         },
         {
           "id": "ideagit.changelists",
-          "name": "Changelists"
+          "name": "%ideagit.view.ideagit.changelists.name%"
         },
         {
           "id": "ideagit.shelves",
-          "name": "Shelves"
+          "name": "%ideagit.view.ideagit.shelves.name%"
         }
       ],
       "ideagitPanel": [
         {
           "type": "webview",
           "id": "ideagit.log",
-          "name": "Git Log"
+          "name": "%ideagit.view.ideagit.log.name%"
         }
       ]
     },
     "commands": [
       {
         "command": "ideagit.openLog",
-        "title": "Open Git Log",
+        "title": "%ideagit.command.openLog.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/history.svg",
@@ -94,7 +94,7 @@
       },
       {
         "command": "ideagit.refreshRepository",
-        "title": "Refresh Repository",
+        "title": "%ideagit.command.refreshRepository.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -103,7 +103,7 @@
       },
       {
         "command": "ideagit.openCommit",
-        "title": "Open Commit Workbench",
+        "title": "%ideagit.command.openCommit.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/commit.svg",
@@ -112,7 +112,7 @@
       },
       {
         "command": "ideagit.fetch",
-        "title": "Fetch",
+        "title": "%ideagit.command.fetch.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/fetch.svg",
@@ -121,7 +121,7 @@
       },
       {
         "command": "ideagit.fetchAll",
-        "title": "Fetch All Repositories",
+        "title": "%ideagit.command.fetchAll.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/fetch.svg",
@@ -130,7 +130,7 @@
       },
       {
         "command": "ideagit.pullAll",
-        "title": "Pull All Repositories",
+        "title": "%ideagit.command.pullAll.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/update.svg",
@@ -139,7 +139,7 @@
       },
       {
         "command": "ideagit.pushAll",
-        "title": "Push All Repositories",
+        "title": "%ideagit.command.pushAll.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/push.svg",
@@ -148,7 +148,7 @@
       },
       {
         "command": "ideagit.openRepositoryPage",
-        "title": "Open Repository Page",
+        "title": "%ideagit.command.openRepositoryPage.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/open.svg",
@@ -157,7 +157,7 @@
       },
       {
         "command": "ideagit.openCommitPage",
-        "title": "Open Commit on Remote",
+        "title": "%ideagit.command.openCommitPage.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/open.svg",
@@ -166,7 +166,7 @@
       },
       {
         "command": "ideagit.push",
-        "title": "Push",
+        "title": "%ideagit.command.push.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/push.svg",
@@ -175,7 +175,7 @@
       },
       {
         "command": "ideagit.pull",
-        "title": "Pull",
+        "title": "%ideagit.command.pull.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/update.svg",
@@ -184,7 +184,7 @@
       },
       {
         "command": "ideagit.continueOperation",
-        "title": "Continue Operation",
+        "title": "%ideagit.command.continueOperation.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/commit.svg",
@@ -193,7 +193,7 @@
       },
       {
         "command": "ideagit.abortOperation",
-        "title": "Abort Operation",
+        "title": "%ideagit.command.abortOperation.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/abort.svg",
@@ -202,7 +202,7 @@
       },
       {
         "command": "ideagit.skipOperation",
-        "title": "Skip Operation",
+        "title": "%ideagit.command.skipOperation.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowRight.svg",
@@ -211,7 +211,7 @@
       },
       {
         "command": "ideagit.stash.create",
-        "title": "Create Stash",
+        "title": "%ideagit.command.stash.create.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/shelve.svg",
@@ -220,7 +220,7 @@
       },
       {
         "command": "ideagit.stash.apply",
-        "title": "Apply Stash",
+        "title": "%ideagit.command.stash.apply.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/unshelve.svg",
@@ -229,7 +229,7 @@
       },
       {
         "command": "ideagit.stash.pop",
-        "title": "Pop Stash",
+        "title": "%ideagit.command.stash.pop.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowRight.svg",
@@ -238,7 +238,7 @@
       },
       {
         "command": "ideagit.stash.drop",
-        "title": "Drop Stash",
+        "title": "%ideagit.command.stash.drop.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/remove.svg",
@@ -247,7 +247,7 @@
       },
       {
         "command": "ideagit.stash.refresh",
-        "title": "Refresh Stashes",
+        "title": "%ideagit.command.stash.refresh.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -256,7 +256,7 @@
       },
       {
         "command": "ideagit.worktree.create",
-        "title": "New Worktree",
+        "title": "%ideagit.command.worktree.create.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/add.svg",
@@ -265,7 +265,7 @@
       },
       {
         "command": "ideagit.worktree.open",
-        "title": "Open Worktree in New Window",
+        "title": "%ideagit.command.worktree.open.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/open.svg",
@@ -274,7 +274,7 @@
       },
       {
         "command": "ideagit.worktree.remove",
-        "title": "Remove Worktree",
+        "title": "%ideagit.command.worktree.remove.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/remove.svg",
@@ -283,7 +283,7 @@
       },
       {
         "command": "ideagit.worktree.refresh",
-        "title": "Refresh Worktrees",
+        "title": "%ideagit.command.worktree.refresh.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -292,7 +292,7 @@
       },
       {
         "command": "ideagit.worktree.prune",
-        "title": "Prune Worktrees",
+        "title": "%ideagit.command.worktree.prune.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/remove.svg",
@@ -301,7 +301,7 @@
       },
       {
         "command": "ideagit.worktree.lock",
-        "title": "Lock Worktree",
+        "title": "%ideagit.command.worktree.lock.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/locked.svg",
@@ -310,7 +310,7 @@
       },
       {
         "command": "ideagit.worktree.unlock",
-        "title": "Unlock Worktree",
+        "title": "%ideagit.command.worktree.unlock.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/unlocked.svg",
@@ -319,7 +319,7 @@
       },
       {
         "command": "ideagit.changelist.create",
-        "title": "New Changelist",
+        "title": "%ideagit.command.changelist.create.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/add.svg",
@@ -328,7 +328,7 @@
       },
       {
         "command": "ideagit.changelist.rename",
-        "title": "Rename Changelist",
+        "title": "%ideagit.command.changelist.rename.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/edit.svg",
@@ -337,7 +337,7 @@
       },
       {
         "command": "ideagit.changelist.delete",
-        "title": "Delete Changelist",
+        "title": "%ideagit.command.changelist.delete.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/delete.svg",
@@ -346,7 +346,7 @@
       },
       {
         "command": "ideagit.changelist.setActive",
-        "title": "Set Active Changelist",
+        "title": "%ideagit.command.changelist.setActive.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/commit.svg",
@@ -355,7 +355,7 @@
       },
       {
         "command": "ideagit.changelist.moveFile",
-        "title": "Move File to Changelist",
+        "title": "%ideagit.command.changelist.moveFile.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowRight.svg",
@@ -364,7 +364,7 @@
       },
       {
         "command": "ideagit.changelist.refresh",
-        "title": "Refresh Changelists",
+        "title": "%ideagit.command.changelist.refresh.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -373,7 +373,7 @@
       },
       {
         "command": "ideagit.shelf.create",
-        "title": "Shelf Changes",
+        "title": "%ideagit.command.shelf.create.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/shelve.svg",
@@ -382,7 +382,7 @@
       },
       {
         "command": "ideagit.shelf.apply",
-        "title": "Apply Shelf",
+        "title": "%ideagit.command.shelf.apply.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/unshelve.svg",
@@ -391,7 +391,7 @@
       },
       {
         "command": "ideagit.shelf.preview",
-        "title": "Preview Shelf",
+        "title": "%ideagit.command.shelf.preview.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/diff.svg",
@@ -400,7 +400,7 @@
       },
       {
         "command": "ideagit.shelf.delete",
-        "title": "Delete Shelf",
+        "title": "%ideagit.command.shelf.delete.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/remove.svg",
@@ -409,7 +409,7 @@
       },
       {
         "command": "ideagit.shelf.applyFile",
-        "title": "Apply File from Shelf",
+        "title": "%ideagit.command.shelf.applyFile.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/diff.svg",
@@ -418,7 +418,7 @@
       },
       {
         "command": "ideagit.shelf.exportPatch",
-        "title": "Export Shelf as Patch",
+        "title": "%ideagit.command.shelf.exportPatch.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/open.svg",
@@ -427,7 +427,7 @@
       },
       {
         "command": "ideagit.shelf.importPatch",
-        "title": "Import Patch as Shelf",
+        "title": "%ideagit.command.shelf.importPatch.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/shelve.svg",
@@ -436,7 +436,7 @@
       },
       {
         "command": "ideagit.shelf.refresh",
-        "title": "Refresh Shelves",
+        "title": "%ideagit.command.shelf.refresh.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -445,7 +445,7 @@
       },
       {
         "command": "ideagit.branch.create",
-        "title": "New Branch",
+        "title": "%ideagit.command.branch.create.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/add.svg",
@@ -454,7 +454,7 @@
       },
       {
         "command": "ideagit.branch.checkout",
-        "title": "Checkout Branch",
+        "title": "%ideagit.command.branch.checkout.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowRight.svg",
@@ -463,7 +463,7 @@
       },
       {
         "command": "ideagit.branch.rename",
-        "title": "Rename Branch",
+        "title": "%ideagit.command.branch.rename.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/edit.svg",
@@ -472,7 +472,7 @@
       },
       {
         "command": "ideagit.branch.delete",
-        "title": "Delete Branch",
+        "title": "%ideagit.command.branch.delete.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/delete.svg",
@@ -481,7 +481,7 @@
       },
       {
         "command": "ideagit.branch.refresh",
-        "title": "Refresh Branches",
+        "title": "%ideagit.command.branch.refresh.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/refresh.svg",
@@ -490,7 +490,7 @@
       },
       {
         "command": "ideagit.branch.merge",
-        "title": "Merge into Current",
+        "title": "%ideagit.command.branch.merge.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/merge.svg",
@@ -499,7 +499,7 @@
       },
       {
         "command": "ideagit.branch.rebase",
-        "title": "Rebase Current onto This",
+        "title": "%ideagit.command.branch.rebase.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/update.svg",
@@ -508,7 +508,7 @@
       },
       {
         "command": "ideagit.branch.setUpstream",
-        "title": "Set Upstream",
+        "title": "%ideagit.command.branch.setUpstream.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/fetch.svg",
@@ -517,7 +517,7 @@
       },
       {
         "command": "ideagit.branch.unsetUpstream",
-        "title": "Unset Upstream",
+        "title": "%ideagit.command.branch.unsetUpstream.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/remove.svg",
@@ -526,7 +526,7 @@
       },
       {
         "command": "ideagit.conflict.next",
-        "title": "Next Conflict",
+        "title": "%ideagit.command.conflict.next.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowRight.svg",
@@ -535,7 +535,7 @@
       },
       {
         "command": "ideagit.conflict.previous",
-        "title": "Previous Conflict",
+        "title": "%ideagit.command.conflict.previous.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/arrowLeft.svg",
@@ -544,7 +544,7 @@
       },
       {
         "command": "ideagit.fileHistory",
-        "title": "Show File History",
+        "title": "%ideagit.command.fileHistory.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/history.svg",
@@ -553,13 +553,13 @@
       },
       {
         "command": "ideagit.blame",
-        "title": "Show Blame",
+        "title": "%ideagit.command.blame.title%",
         "category": "IdeaGit",
         "icon": "resources/icons/author.svg"
       },
       {
         "command": "ideagit.compareRefs",
-        "title": "Compare Two Revisions",
+        "title": "%ideagit.command.compareRefs.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/diff.svg",
@@ -568,7 +568,7 @@
       },
       {
         "command": "ideagit.interactiveRebase",
-        "title": "Interactive Rebase…",
+        "title": "%ideagit.command.interactiveRebase.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/commit.svg",
@@ -577,7 +577,7 @@
       },
       {
         "command": "ideagit.showDiagnostics",
-        "title": "Show Diagnostics",
+        "title": "%ideagit.command.showDiagnostics.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/history.svg",
@@ -586,7 +586,7 @@
       },
       {
         "command": "ideagit.exportDiagnostics",
-        "title": "Export Diagnostics",
+        "title": "%ideagit.command.exportDiagnostics.title%",
         "category": "IdeaGit",
         "icon": {
           "light": "resources/icons/open.svg",
@@ -882,15 +882,15 @@
     "viewsWelcome": [
       {
         "view": "ideagit.stashes",
-        "contents": "No stashes.\n[Create Stash](command:ideagit.stash.create)"
+        "contents": "%ideagit.welcome.ideagit.stashes%"
       },
       {
         "view": "ideagit.worktrees",
-        "contents": "No linked worktrees.\n[New Worktree](command:ideagit.worktree.create)"
+        "contents": "%ideagit.welcome.ideagit.worktrees%"
       },
       {
         "view": "ideagit.shelves",
-        "contents": "No shelves.\n[Shelf Changes](command:ideagit.shelf.create)"
+        "contents": "%ideagit.welcome.ideagit.shelves%"
       }
     ],
     "keybindings": [
@@ -906,24 +906,24 @@
       }
     ],
     "configuration": {
-      "title": "IdeaGit",
+      "title": "%ideagit.configuration.title%",
       "properties": {
         "ideagit.log.pageSize": {
           "type": "number",
           "default": 50,
           "minimum": 10,
           "maximum": 500,
-          "description": "Number of commits loaded per page in the Git Log."
+          "description": "%ideagit.config.ideagit.log.pageSize.description%"
         },
         "ideagit.log.autoRefresh": {
           "type": "boolean",
           "default": true,
-          "description": "Refresh the Git Log when HEAD changes. File-level status changes never reload the log."
+          "description": "%ideagit.config.ideagit.log.autoRefresh.description%"
         },
         "ideagit.git.executable": {
           "type": "string",
           "default": "",
-          "description": "Optional Git executable path. Empty uses the path reported by the built-in Git extension."
+          "description": "%ideagit.config.ideagit.git.executable.description%"
         }
       }
     }
