@@ -20,7 +20,7 @@ export class StatusBarController implements vscode.Disposable {
     private readonly refresh: RefreshCoordinator,
   ) {
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
-    this.item.command = 'ideagit.openLog';
+    this.item.command = 'ideagit.toggleLog';
     this.item.name = 'IdeaGit';
     this.disposables.push(
       this.refresh.onDidSnapshot((snapshot) => {
@@ -43,7 +43,7 @@ export class StatusBarController implements vscode.Disposable {
       this.selectedRepoId = all[0]?.identity.repoId;
     }
     if (!this.selectedRepoId) {
-      this.item.text = 'IdeaGit';
+      this.item.text = '$(git-branch) IdeaGit';
       this.item.tooltip = 'No Git repository found';
       this.item.show();
       return;
@@ -51,7 +51,7 @@ export class StatusBarController implements vscode.Disposable {
     const snapshot = this.refresh.getSnapshot(this.selectedRepoId);
     if (snapshot) this.render(snapshot);
     else {
-      this.item.text = 'Loading…';
+      this.item.text = '$(git-branch) Loading…';
       this.item.show();
     }
   }
@@ -59,8 +59,8 @@ export class StatusBarController implements vscode.Disposable {
   private render(snapshot: RepositorySnapshot): void {
     const head = snapshot.head.kind === 'unknown' ? 'HEAD unknown' : headLabel(snapshot.head);
     const operation = operationLabel(snapshot.operation);
-    // StatusBarItem cannot display custom images; text is used on purpose.
-    this.item.text = `${head}${operation ? ` · ${operation}` : ''}`;
+    // StatusBarItem only supports text and codicons, not custom images.
+    this.item.text = `$(git-branch) ${head}${operation ? ` · ${operation}` : ''}`;
     this.item.tooltip = [
       snapshot.rootPath,
       `kind: ${snapshot.kind}`,

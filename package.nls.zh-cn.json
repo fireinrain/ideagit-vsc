@@ -10,6 +10,7 @@
   "ideagit.view.ideagit.shelves.name": "搁置架",
   "ideagit.view.ideagit.log.name": "Git 日志",
   "ideagit.command.openLog.title": "打开 Git 日志",
+  "ideagit.command.toggleLog.title": "切换 Git 日志",
   "ideagit.command.refreshRepository.title": "刷新仓库",
   "ideagit.command.openCommit.title": "打开提交工作台",
   "ideagit.command.fetch.title": "获取",

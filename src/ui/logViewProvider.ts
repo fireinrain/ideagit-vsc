@@ -104,6 +104,11 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     if (this.ready) void this.queryLog(this.currentFilter);
   }
 
+  /** True when the Log webview is currently visible in the panel. */
+  isVisible(): boolean {
+    return this.view?.visible ?? false;
+  }
+
   private nextRequestId(): string {
     return `host-${++this.requestSeq}`;
   }

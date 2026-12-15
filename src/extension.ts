@@ -197,6 +197,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       if (id) statusBar.setRepository(id);
       await logView.show(id);
     }),
+    vscode.commands.registerCommand('ideagit.toggleLog', async (repoId?: string) => {
+      if (logView.isVisible()) {
+        await vscode.commands.executeCommand('workbench.action.closePanel');
+        return;
+      }
+      const id = repoId as RepositoryId | undefined;
+      if (id) statusBar.setRepository(id);
+      await logView.show(id);
+    }),
     vscode.commands.registerCommand('ideagit.openCommit', async (repoId?: string) => {
       const id = repoId as RepositoryId | undefined;
       if (id) statusBar.setRepository(id);

@@ -10,6 +10,7 @@
   "ideagit.view.ideagit.shelves.name": "Shelves",
   "ideagit.view.ideagit.log.name": "Git Log",
   "ideagit.command.openLog.title": "Open Git Log",
+  "ideagit.command.toggleLog.title": "Toggle Git Log",
   "ideagit.command.refreshRepository.title": "Refresh Repository",
   "ideagit.command.openCommit.title": "Open Commit Workbench",
   "ideagit.command.fetch.title": "Fetch",
