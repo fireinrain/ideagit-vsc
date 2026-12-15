@@ -226,6 +226,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     ),
     vscode.commands.registerCommand('ideagit.conflict.next', () => commitView.navigateConflict(1)),
     vscode.commands.registerCommand('ideagit.conflict.previous', () => commitView.navigateConflict(-1)),
+    vscode.commands.registerCommand('ideagit.openConflictMerge', (repoId: RepositoryId, filePath: string) =>
+      commitView.openConflict(repoId, filePath),
+    ),
     vscode.commands.registerCommand('ideagit.skipOperation', (repoId?: string) =>
       operationService.skipOperation(repoId as RepositoryId | undefined),
     ),

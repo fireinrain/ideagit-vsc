@@ -5,6 +5,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { stashIndex } from '../git/parsers/stashList';
 import { pickRepository } from './repositoryPicker';
+import { summarizeConflictPaths } from '../domain/operation/conflictNavigation';
 
 export interface StashEntry {
   repoId: RepositoryId;
@@ -144,11 +145,19 @@ export class StashService {
     } catch (error) {
       // A conflicting stash application leaves the stash entries in place.
       const status = await entry.git.status().catch(() => undefined);
-      const conflicts = status ? status.changes.filter((change) => change.conflicted).length : 0;
-      if (conflicts > 0) {
-        void vscode.window.showWarningMessage(
-          `Stash ${mode} produced ${conflicts} conflict(s). The stash was kept. Resolve the conflicts in the working tree.`,
+      const conflicts = status ? status.changes.filter((change) => change.conflicted).map((change) => change.path) : [];
+      if (conflicts.length > 0) {
+        const choice = await vscode.window.showWarningMessage(
+          `Stash ${mode} produced ${conflicts.length} conflict(s) (the stash was kept): ${summarizeConflictPaths(conflicts)}`,
+          'Open Merge Editor',
         );
+        if (choice === 'Open Merge Editor' && conflicts[0]) {
+          await vscode.commands.executeCommand(
+            'ideagit.openConflictMerge',
+            entry.identity.repoId,
+            conflicts[0],
+          );
+        }
       } else {
         this.fail(`Stash ${mode} failed`, error);
       }

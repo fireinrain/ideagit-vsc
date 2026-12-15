@@ -645,6 +645,13 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     await this.openMergeEditor(item.path, 'conflicted');
   }
 
+  /** Opens a conflict in the merge editor for a specific repository. */
+  async openConflict(repoId: RepositoryId, filePath: string): Promise<void> {
+    if (!this.deps.registry.get(repoId)) return;
+    this.selectedRepoId = repoId;
+    await this.openMergeEditor(filePath, 'conflicted');
+  }
+
   private async openMergeEditor(filePath: string, group: ChangeGroupId): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;

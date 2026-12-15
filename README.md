@@ -86,7 +86,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   clean and not open in the workspace.
 - Stashes view (native tree): list, create (optional message, selected files,
   include untracked), apply, pop and drop (drop asks first). A conflicting
-  apply/pop keeps the stash and reports the conflicts.
+  apply/pop keeps the stash, lists the conflicted files and can open the first
+  one in the Merge Editor.
 - File history and blame for a file (Explorer/editor context menu or the
   command palette): history follows renames and opens a revision ↔ working
   tree diff; blame opens a read-only line attribution view.
