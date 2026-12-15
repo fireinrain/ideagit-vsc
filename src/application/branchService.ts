@@ -4,6 +4,7 @@ import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegis
 import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { pickRepository } from './repositoryPicker';
+import { t } from '../common/i18n';
 
 export interface BranchTarget {
   repoId: RepositoryId;
@@ -29,20 +30,20 @@ export class BranchService {
     if (!entry) return;
 
     const name = await vscode.window.showInputBox({
-      title: 'New Branch',
-      prompt: 'Branch name (branches from the current HEAD)',
+      title: t('New Branch'),
+      prompt: t('Branch name (branches from the current HEAD)'),
       ignoreFocusOut: true,
       validateInput: async (value) =>
-        (await entry.git.isValidBranchName(value.trim())) ? undefined : 'Invalid branch name',
+        (await entry.git.isValidBranchName(value.trim())) ? undefined : t('Invalid branch name'),
     });
     if (!name) return;
 
     const mode = await vscode.window.showQuickPick(
       [
-        { label: 'Create', value: false },
-        { label: 'Create and Checkout', value: true },
+        { label: t('Create'), value: false },
+        { label: t('Create and Checkout'), value: true },
       ],
-      { placeHolder: `Create '${name.trim()}'` },
+      { placeHolder: t("Create '{0}'", name.trim()) },
     );
     if (!mode) return;
 
@@ -53,7 +54,7 @@ export class BranchService {
     try {
       await entry.git.createBranch(name.trim(), 'HEAD');
     } catch (error) {
-      this.fail('Create branch failed', error);
+      this.fail(t('Create branch failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
@@ -74,94 +75,94 @@ export class BranchService {
     const resolved = await this.resolveLocalBranch(target);
     if (!resolved) return;
     const name = await vscode.window.showInputBox({
-      title: `Rename '${resolved.branchName}'`,
+      title: t("Rename '{0}'", resolved.branchName),
       value: resolved.branchName,
       ignoreFocusOut: true,
       validateInput: async (value) =>
-        (await resolved.entry.git.isValidBranchName(value.trim())) ? undefined : 'Invalid branch name',
+        (await resolved.entry.git.isValidBranchName(value.trim())) ? undefined : t('Invalid branch name'),
     });
     if (!name || name.trim() === resolved.branchName) return;
     try {
       await resolved.entry.git.renameBranch(resolved.branchName, name.trim());
     } catch (error) {
-      this.fail('Rename branch failed', error);
+      this.fail(t('Rename branch failed'), error);
       return;
     }
     await this.refresh.refresh(resolved.entry.identity.repoId);
   }
 
   async merge(target?: BranchTarget): Promise<void> {
-    const resolved = await this.resolveAnyBranch(target, 'Branch to merge into the current branch');
+    const resolved = await this.resolveAnyBranch(target, t('Branch to merge into the current branch'));
     if (!resolved) return;
     const { entry, branchName } = resolved;
 
     const status = await entry.git.status();
     const current = status.branch.head;
     if (!current || current === '(detached)') {
-      void vscode.window.showErrorMessage('Cannot merge into a detached HEAD.');
+      void vscode.window.showErrorMessage(t('Cannot merge into a detached HEAD.'));
       return;
     }
     if (branchName === current) {
-      void vscode.window.showInformationMessage('Cannot merge a branch into itself.');
+      void vscode.window.showInformationMessage(t('Cannot merge a branch into itself.'));
       return;
     }
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
       void vscode.window.showErrorMessage(
-        `Cannot merge while a ${operation.kind} operation is in progress. Finish or abort it first.`,
+        t('Cannot merge while a {0} operation is in progress. Finish or abort it first.', operation.kind),
       );
       return;
     }
     if (status.changes.length > 0) {
       const answer = await vscode.window.showWarningMessage(
-        `Merging with ${status.changes.length} uncommitted change(s) may fail or mix them into the merge. No stash will be created.`,
+        t('Merging with {0} uncommitted change(s) may fail or mix them into the merge. No stash will be created.', status.changes.length),
         { modal: true },
-        'Merge Anyway',
+        t('Merge Anyway'),
       );
-      if (answer !== 'Merge Anyway') return;
+      if (answer !== t('Merge Anyway')) return;
     }
     const confirmation = await vscode.window.showWarningMessage(
-      `Merge '${branchName}' into '${current}'?`,
+      t("Merge '{0}' into '{1}'?", branchName, current),
       { modal: true },
-      'Merge',
+      t('Merge'),
     );
-    if (confirmation !== 'Merge') return;
+    if (confirmation !== t('Merge')) return;
 
     await this.runWithConflictReporting(entry, 'Merge', () => entry.git.merge(branchName));
   }
 
   async rebase(target?: BranchTarget): Promise<void> {
-    const resolved = await this.resolveAnyBranch(target, 'Branch to rebase onto');
+    const resolved = await this.resolveAnyBranch(target, t('Branch to rebase onto'));
     if (!resolved) return;
     const { entry, branchName } = resolved;
 
     const status = await entry.git.status();
     const current = status.branch.head;
     if (!current || current === '(detached)') {
-      void vscode.window.showErrorMessage('Cannot rebase a detached HEAD.');
+      void vscode.window.showErrorMessage(t('Cannot rebase a detached HEAD.'));
       return;
     }
     if (branchName === current) {
-      void vscode.window.showInformationMessage('Cannot rebase a branch onto itself.');
+      void vscode.window.showInformationMessage(t('Cannot rebase a branch onto itself.'));
       return;
     }
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
       void vscode.window.showErrorMessage(
-        `Cannot rebase while a ${operation.kind} operation is in progress. Finish or abort it first.`,
+        t('Cannot rebase while a {0} operation is in progress. Finish or abort it first.', operation.kind),
       );
       return;
     }
     if (status.changes.length > 0) {
-      void vscode.window.showErrorMessage('Rebase requires a clean working tree. Commit or stash your changes first.');
+      void vscode.window.showErrorMessage(t('Rebase requires a clean working tree. Commit or stash your changes first.'));
       return;
     }
     const confirmation = await vscode.window.showWarningMessage(
-      `Rebase '${current}' onto '${branchName}'? This rewrites the local history of the current branch.`,
+      t("Rebase '{0}' onto '{1}'? This rewrites the local history of the current branch.", current, branchName),
       { modal: true },
-      'Rebase',
+      t('Rebase'),
     );
-    if (confirmation !== 'Rebase') return;
+    if (confirmation !== t('Rebase')) return;
 
     await this.runWithConflictReporting(entry, 'Rebase', () => entry.git.rebase(branchName));
   }
@@ -179,13 +180,15 @@ export class BranchService {
       if (after.kind !== 'idle') {
         await this.refresh.refresh(entry.identity.repoId);
         const choice = await vscode.window.showWarningMessage(
-          `${label} stopped with ${after.kind} conflicts${after.conflicts > 0 ? ` (${after.conflicts} file(s))` : ''}. Resolve them, then continue or abort.`,
-          'Open Git Log',
+          after.conflicts > 0
+            ? t('{0} stopped with {1} conflicts ({2} file(s)). Resolve them, then continue or abort.', label, after.kind, after.conflicts)
+            : t('{0} stopped with {1} conflicts. Resolve them, then continue or abort.', label, after.kind),
+          t('Open Git Log'),
         );
-        if (choice === 'Open Git Log') await vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
+        if (choice === t('Open Git Log')) await vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
         return;
       }
-      this.fail(`${label} failed`, error);
+      this.fail(t('{0} failed', label), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
@@ -213,10 +216,10 @@ export class BranchService {
         .map((ref) => ({
           label: ref.shortName,
           description: ref.name.startsWith('refs/remotes/')
-            ? 'remote'
+            ? t('remote')
             : ref.name.startsWith('refs/tags/')
-              ? 'tag'
-              : 'local',
+              ? t('tag')
+              : t('local'),
         })),
       { placeHolder },
     );
@@ -233,37 +236,37 @@ export class BranchService {
       (ref) => ref.name.startsWith('refs/remotes/') && !ref.name.endsWith('/HEAD'),
     );
     if (remotes.length === 0) {
-      void vscode.window.showErrorMessage('No remote branches found. Fetch a remote first.');
+      void vscode.window.showErrorMessage(t('No remote branches found. Fetch a remote first.'));
       return;
     }
     const current = refs.find((ref) => ref.name === `refs/heads/${branchName}`)?.upstream;
     const picked = await vscode.window.showQuickPick(
       remotes.map((ref) => ({
         label: ref.shortName,
-        description: ref.shortName === current ? 'current upstream' : undefined,
+        description: ref.shortName === current ? t('current upstream') : undefined,
       })),
-      { placeHolder: `Upstream for '${branchName}'` },
+      { placeHolder: t("Upstream for '{0}'", branchName) },
     );
     if (!picked) return;
     if (picked.label === current) {
-      void vscode.window.showInformationMessage(`'${branchName}' already tracks '${picked.label}'.`);
+      void vscode.window.showInformationMessage(t("'{0}' already tracks '{1}'.", branchName, picked.label));
       return;
     }
     const confirmation = await vscode.window.showWarningMessage(
-      `Set upstream of '${branchName}' to '${picked.label}'?`,
+      t("Set upstream of '{0}' to '{1}'?", branchName, picked.label),
       { modal: true },
-      'Set Upstream',
+      t('Set Upstream'),
     );
-    if (confirmation !== 'Set Upstream') return;
+    if (confirmation !== t('Set Upstream')) return;
 
     try {
       await entry.git.setBranchUpstream(branchName, picked.label);
     } catch (error) {
-      this.fail('Set upstream failed', error);
+      this.fail(t('Set upstream failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage(`'${branchName}' now tracks '${picked.label}'`, 3000);
+    vscode.window.setStatusBarMessage(t("'{0}' now tracks '{1}'", branchName, picked.label), 3000);
   }
 
   async unsetUpstream(target?: BranchTarget): Promise<void> {
@@ -274,38 +277,39 @@ export class BranchService {
     const refs = await entry.git.refs();
     const upstream = refs.find((ref) => ref.name === `refs/heads/${branchName}`)?.upstream;
     if (!upstream) {
-      void vscode.window.showInformationMessage(`'${branchName}' has no upstream.`);
+      void vscode.window.showInformationMessage(t("'{0}' has no upstream.", branchName));
       return;
     }
     const confirmation = await vscode.window.showWarningMessage(
-      `Unset upstream '${upstream}' from '${branchName}'?`,
+      t("Unset upstream '{0}' from '{1}'?", upstream, branchName),
       { modal: true },
-      'Unset Upstream',
+      t('Unset Upstream'),
     );
-    if (confirmation !== 'Unset Upstream') return;
+    if (confirmation !== t('Unset Upstream')) return;
 
     try {
       await entry.git.unsetBranchUpstream(branchName);
     } catch (error) {
-      this.fail('Unset upstream failed', error);
+      this.fail(t('Unset upstream failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage(`Upstream removed from '${branchName}'`, 3000);
+    vscode.window.setStatusBarMessage(t("Upstream removed from '{0}'", branchName), 3000);
   }
 
-  async remove(target?: BranchTarget): Promise<void> {    const resolved = await this.resolveLocalBranch(target);
+  async remove(target?: BranchTarget): Promise<void> {
+    const resolved = await this.resolveLocalBranch(target);
     if (!resolved) return;
     const { entry, branchName } = resolved;
 
     const status = await entry.git.status();
     if (status.branch.head === branchName) {
-      void vscode.window.showErrorMessage('Cannot delete the current branch.');
+      void vscode.window.showErrorMessage(t('Cannot delete the current branch.'));
       return;
     }
     const worktrees = await entry.git.worktrees();
     if (worktrees.some((worktree) => worktree.branch === `refs/heads/${branchName}`)) {
-      void vscode.window.showErrorMessage(`Branch '${branchName}' is checked out in another worktree.`);
+      void vscode.window.showErrorMessage(t("Branch '{0}' is checked out in another worktree.", branchName));
       return;
     }
 
@@ -313,25 +317,25 @@ export class BranchService {
     let force = false;
     if (!merged) {
       const answer = await vscode.window.showWarningMessage(
-        `Branch '${branchName}' has commits not merged into the current HEAD. Deleting it can lose them.`,
+        t("Branch '{0}' has commits not merged into the current HEAD. Deleting it can lose them.", branchName),
         { modal: true },
-        'Force Delete',
+        t('Force Delete'),
       );
-      if (answer !== 'Force Delete') return;
+      if (answer !== t('Force Delete')) return;
       force = true;
     } else {
       const answer = await vscode.window.showWarningMessage(
-        `Delete branch '${branchName}'?`,
+        t("Delete branch '{0}'?", branchName),
         { modal: true },
-        'Delete',
+        t('Delete'),
       );
-      if (answer !== 'Delete') return;
+      if (answer !== t('Delete')) return;
     }
 
     try {
       await entry.git.deleteBranch(branchName, force);
     } catch (error) {
-      this.fail('Delete branch failed', error);
+      this.fail(t('Delete branch failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
@@ -346,11 +350,11 @@ export class BranchService {
     try {
       await entry.git.checkoutBranch(branchName, create);
     } catch (error) {
-      this.fail('Checkout failed', error);
+      this.fail(t('Checkout failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage(`Checked out '${branchName}'`, 3000);
+    vscode.window.setStatusBarMessage(t("Checked out '{0}'", branchName), 3000);
   }
 
   /** Shared preflight for any branch switch: idle operation + dirty warning. */
@@ -359,17 +363,17 @@ export class BranchService {
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
       void vscode.window.showErrorMessage(
-        `Cannot switch branches while a ${operation.kind} operation is in progress. Finish or abort it first.`,
+        t('Cannot switch branches while a {0} operation is in progress. Finish or abort it first.', operation.kind),
       );
       return false;
     }
     if (status.changes.length > 0) {
       const answer = await vscode.window.showWarningMessage(
-        `Switching to ${description} with ${status.changes.length} uncommitted change(s) may fail or carry them along. No stash will be created.`,
+        t('Switching to {0} with {1} uncommitted change(s) may fail or carry them along. No stash will be created.', description, status.changes.length),
         { modal: true },
-        'Checkout Anyway',
+        t('Checkout Anyway'),
       );
-      if (answer !== 'Checkout Anyway') return false;
+      if (answer !== t('Checkout Anyway')) return false;
     }
     return true;
   }
@@ -377,33 +381,33 @@ export class BranchService {
   private async checkoutRemote(entry: RegisteredRepository, shortName: string): Promise<void> {
     const slash = shortName.indexOf('/');
     if (slash <= 0 || slash === shortName.length - 1) {
-      void vscode.window.showErrorMessage(`Unexpected remote branch name: ${shortName}`);
+      void vscode.window.showErrorMessage(t('Unexpected remote branch name: {0}', shortName));
       return;
     }
     const branchName = shortName.slice(slash + 1);
 
     if (await entry.git.localBranchExists(branchName)) {
       const answer = await vscode.window.showWarningMessage(
-        `Local branch '${branchName}' already exists. Check it out instead?`,
+        t("Local branch '{0}' already exists. Check it out instead?", branchName),
         { modal: true },
-        'Checkout Local',
+        t('Checkout Local'),
       );
-      if (answer !== 'Checkout Local') return;
+      if (answer !== t('Checkout Local')) return;
       await this.checkoutWithPreflight(entry, branchName, false);
       return;
     }
 
-    if (!(await this.confirmCheckout(entry, `a new local branch '${branchName}' tracking '${shortName}'`))) {
+    if (!(await this.confirmCheckout(entry, t("a new local branch '{0}' tracking '{1}'", branchName, shortName)))) {
       return;
     }
     try {
       await entry.git.checkoutTrackingBranch(branchName, shortName);
     } catch (error) {
-      this.fail('Checkout failed', error);
+      this.fail(t('Checkout failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage(`Checked out '${branchName}' tracking '${shortName}'`, 3000);
+    vscode.window.setStatusBarMessage(t("Checked out '{0}' tracking '{1}'", branchName, shortName), 3000);
   }
 
   private async resolveLocalBranch(
@@ -420,9 +424,9 @@ export class BranchService {
     const picked = await vscode.window.showQuickPick(
       local.map((ref) => ({
         label: ref.shortName,
-        description: ref.isHead ? 'current' : ref.upstream,
+        description: ref.isHead ? t('current') : ref.upstream,
       })),
-      { placeHolder: 'Select local branch' },
+      { placeHolder: t('Select local branch') },
     );
     return picked ? { entry, branchName: picked.label } : undefined;
   }
