@@ -459,8 +459,12 @@ export class GitRepository {
   }
 
   /** Fetches one remote (or all when omitted). Updates remote-tracking refs only. */
-  async fetch(remote: string | undefined, signal?: AbortSignal): Promise<void> {
-    await this.runNetwork(remote ? ['fetch', remote] : ['fetch', '--all'], signal);
+  async fetch(remote: string | undefined, signal?: AbortSignal, prune = false): Promise<void> {
+    const args = ['fetch'];
+    if (prune) args.push('--prune');
+    if (remote) args.push(remote);
+    else args.push('--all');
+    await this.runNetwork(args, signal);
   }
 
   /** Pushes a branch. Never forces; upstream is only set when requested. */

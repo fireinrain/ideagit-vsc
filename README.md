@@ -159,6 +159,7 @@ run `IdeaGit: Open Git Log`.
 | `ideagit.log.pageSize` | `50` | Commits loaded per page |
 | `ideagit.log.autoRefresh` | `true` | Reload the Log when HEAD changes |
 | `ideagit.git.executable` | `""` | Git executable; empty means `git` from `PATH` |
+| `ideagit.fetch.prune` | `false` | Prune deleted remote-tracking branches on fetch |
 
 ## Accessibility
 

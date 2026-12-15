@@ -73,5 +73,6 @@
   "ideagit.configuration.title": "IdeaGit",
   "ideagit.config.ideagit.log.pageSize.description": "Git 日志每页加载的提交数量。",
   "ideagit.config.ideagit.log.autoRefresh.description": "当 HEAD 变化时刷新 Git 日志。文件级状态变化不会重新加载日志。",
-  "ideagit.config.ideagit.git.executable.description": "可选的 Git 可执行文件路径。留空则使用 PATH 中的 git。"
+  "ideagit.config.ideagit.git.executable.description": "可选的 Git 可执行文件路径。留空则使用 PATH 中的 git。",
+  "ideagit.config.ideagit.fetch.prune.description": "启用后，获取时同时清理远程已不存在的远程跟踪分支。"
 }

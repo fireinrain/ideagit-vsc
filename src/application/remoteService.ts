@@ -9,6 +9,11 @@ import { GitCommandError, type PullStrategy } from '../git/gitRepository';
 import { summarizeBatch, type BatchResult, type BatchStatus } from './batchSummary';
 import { parseUpstream } from '../domain/repository/upstreamTarget';
 
+/** fetch --prune is opt-in: it deletes remote-tracking refs. */
+function fetchPrune(): boolean {
+  return vscode.workspace.getConfiguration('ideagit').get<boolean>('fetch.prune', false);
+}
+
 /**
  * Fetch/Push workflow. Never forces, never stashes, and never changes the
  * working tree. Credentials are handled by Git's credential helper / SSH agent;
@@ -26,7 +31,7 @@ export class RemoteService {
     await this.runBatch('Fetch', async (entry, signal) => {
       const remotes = await entry.git.remotes();
       if (remotes.length === 0) return { status: 'skipped' };
-      await entry.git.fetch(undefined, signal);
+      await entry.git.fetch(undefined, signal, fetchPrune());
       return { status: 'ok' };
     });
   }
@@ -141,7 +146,7 @@ export class RemoteService {
       async (_progress, token) => {
         token.onCancellationRequested(() => controller.abort());
         try {
-          await entry.git.fetch(remote, controller.signal);
+          await entry.git.fetch(remote, controller.signal, fetchPrune());
         } catch (error) {
           if (!controller.signal.aborted) this.fail('Fetch failed', error);
           return;

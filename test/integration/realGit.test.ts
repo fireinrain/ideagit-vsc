@@ -1118,6 +1118,50 @@ describe('GitRepository (CLI port)', () => {
     await git.stashApply(stashes[0]?.selector as string);
     expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a changed\n');
   });
+  it('prunes deleted remote-tracking branches only when requested', async () => {
+    // Isolate Git from the developer's global config (fetch.prune could be on).
+    const originalHome = process.env.HOME;
+    const originalNoSystem = process.env.GIT_CONFIG_NOSYSTEM;
+    const home = mkdtempSync(path.join(tmpdir(), 'ideagit-home-'));
+    extraDirs.push(home);
+    process.env.HOME = home;
+    process.env.GIT_CONFIG_NOSYSTEM = '1';
+    try {
+      const remoteParent = mkdtempSync(path.join(tmpdir(), 'ideagit-prune-'));
+      extraDirs.push(remoteParent);
+      const remotePath = path.join(remoteParent, 'origin.git');
+      execFileSync('git', ['init', '--bare', '-b', 'main', remotePath], { stdio: 'ignore' });
+
+      const repo = fixture();
+      repo.write('a.txt', 'a');
+      repo.commit('first');
+      repo.git('remote', 'add', 'origin', remotePath);
+      repo.git('push', '-u', 'origin', 'main');
+      repo.git('branch', 'feature');
+      repo.git('push', 'origin', 'feature');
+
+      const git = await cliRepository(repo);
+      const hasFeature = async (): Promise<boolean> =>
+        (await git.refs()).some((ref) => ref.name === 'refs/remotes/origin/feature');
+
+      await git.fetch('origin');
+      expect(await hasFeature()).toBe(true);
+
+      // Delete the branch on the remote directly: `git push --delete` also removes
+      // the local remote-tracking ref, which would defeat the test.
+      execFileSync('git', ['--git-dir', remotePath, 'branch', '-D', 'feature'], { stdio: 'ignore' });
+      await git.fetch('origin');
+      expect(await hasFeature()).toBe(true);
+
+      await git.fetch('origin', undefined, true);
+      expect(await hasFeature()).toBe(false);
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      if (originalNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM;
+      else process.env.GIT_CONFIG_NOSYSTEM = originalNoSystem;
+    }
+  });
 });
 
 describe('GitRunner', () => {

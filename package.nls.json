@@ -73,5 +73,6 @@
   "ideagit.configuration.title": "IdeaGit",
   "ideagit.config.ideagit.log.pageSize.description": "Number of commits loaded per page in the Git Log.",
   "ideagit.config.ideagit.log.autoRefresh.description": "Refresh the Git Log when HEAD changes. File-level status changes never reload the log.",
-  "ideagit.config.ideagit.git.executable.description": "Optional Git executable path. Empty uses `git` from PATH."
+  "ideagit.config.ideagit.git.executable.description": "Optional Git executable path. Empty uses `git` from PATH.",
+  "ideagit.config.ideagit.fetch.prune.description": "When enabled, fetch also prunes remote-tracking branches that no longer exist on the remote."
 }

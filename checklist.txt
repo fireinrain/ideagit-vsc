@@ -52,7 +52,7 @@
 [x] Remote branch checkout (creates a local tracking branch)
 [x] Merge / rebase commands from the UI (conflicts keep operation state and link to Continue/Skip/Abort)
 [ ] Force push (with lease) - intentionally not exposed
-[ ] fetch --prune - not exposed
+[x] fetch --prune (opt-in setting)
 [x] Multi-root batch operations (fetch / pull / push all repositories)
 
 ## Phase 4 - Conflicts / advanced history
