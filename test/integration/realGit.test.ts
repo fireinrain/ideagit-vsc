@@ -1100,6 +1100,24 @@ describe('GitRepository (CLI port)', () => {
     expect(remaining).toContain('+line 4 changed');
     expect(remaining).not.toContain('+line 2 changed');
   });
+  it('stashes only the selected paths', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a\n');
+    repo.write('b.txt', 'b\n');
+    repo.commit('base');
+    repo.write('a.txt', 'a changed\n');
+    repo.write('b.txt', 'b changed\n');
+
+    const git = await cliRepository(repo);
+    await git.stashCreate('partial', false, ['a.txt']);
+    expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a\n');
+    expect(readFileSync(path.join(repo.dir, 'b.txt'), 'utf8')).toBe('b changed\n');
+
+    const stashes = await git.stashList();
+    expect(stashes).toHaveLength(1);
+    await git.stashApply(stashes[0]?.selector as string);
+    expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a changed\n');
+  });
 });
 
 describe('GitRunner', () => {

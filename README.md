@@ -83,8 +83,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
 - Worktrees view (native tree): list, create with a new or existing branch,
   open in a new window, lock/unlock, prune stale metadata, and remove only when
   clean and not open in the workspace.
-- Stashes view (native tree): list, create (optional message, include
-  untracked), apply, pop and drop (drop asks first). A conflicting
+- Stashes view (native tree): list, create (optional message, selected files,
+  include untracked), apply, pop and drop (drop asks first). A conflicting
   apply/pop keeps the stash and reports the conflicts.
 - File history and blame for a file (Explorer/editor context menu or the
   command palette): history follows renames and opens a revision ↔ working

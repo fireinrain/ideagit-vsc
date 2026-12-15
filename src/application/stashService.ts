@@ -57,6 +57,23 @@ export class StashService {
       return;
     }
 
+    const candidates = status.changes.filter((change) => !change.ignored);
+    const picked = await vscode.window.showQuickPick(
+      candidates.map((change) => ({
+        label: change.path,
+        description: change.untracked
+          ? 'untracked'
+          : change.originalPath
+            ? `renamed from ${change.originalPath}`
+            : undefined,
+        path: change.path,
+        untracked: change.untracked,
+      })),
+      { canPickMany: true, placeHolder: 'Files to stash (leave empty to stash everything)' },
+    );
+    if (!picked) return;
+    const paths = picked.map((item) => item.path);
+
     const message = await vscode.window.showInputBox({
       title: 'Stash changes',
       prompt: 'Stash message (optional)',
@@ -73,9 +90,11 @@ export class StashService {
       { placeHolder: 'What should the stash include?' },
     );
     if (!scope) return;
+    // Untracked selections require -u, otherwise Git cannot match the pathspec.
+    const includeUntracked = scope.value || picked.some((item) => item.untracked);
 
     try {
-      await entry.git.stashCreate(message.trim(), scope.value);
+      await entry.git.stashCreate(message.trim(), includeUntracked, paths.length > 0 ? paths : undefined);
     } catch (error) {
       this.fail('Stash failed', error);
       return;

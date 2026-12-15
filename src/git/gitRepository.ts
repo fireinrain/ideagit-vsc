@@ -529,10 +529,11 @@ export class GitRepository {
     return parseStashList(result.stdout);
   }
 
-  async stashCreate(message: string, includeUntracked: boolean): Promise<void> {
+  async stashCreate(message: string, includeUntracked: boolean, paths?: readonly string[]): Promise<void> {
     const args = ['stash', 'push'];
     if (includeUntracked) args.push('--include-untracked');
     if (message) args.push('-m', message);
+    if (paths && paths.length > 0) args.push('--', ...paths);
     await this.runStashMutation(args);
   }
 
