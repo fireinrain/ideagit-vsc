@@ -288,6 +288,15 @@
   flex: 0 0 auto;
 }
 
+/* Buttons sit on the right edge of the view; the count stays on the left. */
+#commit-button {
+  margin-left: auto;
+}
+
+.commit-actions {
+  margin-right: -8px;
+}
+
 .amend-label input[type='checkbox'] {
   accent-color: var(--vscode-focusBorder);
 }
