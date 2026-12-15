@@ -553,7 +553,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         <div id="commit-list" class="commit-list" role="listbox" aria-label="Commit list"></div>
         <div id="list-footer" class="list-footer" hidden>Loading more…</div>
       </section>
-      <div id="splitter-vertical" class="splitter splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Resize details pane"></div>
+      <div id="splitter-vertical" class="splitter splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Resize details pane" tabindex="0"></div>
       <section class="right-pane">
         <div class="files-pane">
           <div class="pane-title"><span data-icon-name="changes">Changed Files</span></div>
@@ -567,7 +567,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         </div>
       </section>
     </main>
-    <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize diff pane"></div>
+    <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize diff pane" tabindex="0"></div>
     <section class="diff-pane" aria-label="Diff preview">
       <div class="pane-title">
         <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>

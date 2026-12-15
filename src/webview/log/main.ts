@@ -193,6 +193,20 @@ function attachSplitter(
     element.addEventListener('pointerup', onUp);
     element.addEventListener('pointercancel', onUp);
   });
+
+  element.addEventListener('keydown', (event) => {
+    const step = event.shiftKey ? 64 : 16;
+    let delta = 0;
+    if (axis === 'x' && event.key === 'ArrowLeft') delta = step;
+    else if (axis === 'x' && event.key === 'ArrowRight') delta = -step;
+    else if (axis === 'y' && event.key === 'ArrowUp') delta = step;
+    else if (axis === 'y' && event.key === 'ArrowDown') delta = -step;
+    if (delta === 0) return;
+    event.preventDefault();
+    setValue(getValue() + delta);
+    applyLayout();
+    persistLayout();
+  });
 }
 
 attachSplitter(verticalSplitter, 'x', () => rightPaneWidth, (value) => {
@@ -394,7 +408,20 @@ function openMenu(entries: MenuEntry[], x: number, y: number): void {
   const rect = commitMenu.getBoundingClientRect();
   commitMenu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 4))}px`;
   commitMenu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 4))}px`;
+  commitMenu.querySelector<HTMLButtonElement>('.context-menu-item')?.focus();
 }
+
+commitMenu.addEventListener('keydown', (event) => {
+  const items = [...commitMenu.querySelectorAll<HTMLButtonElement>('.context-menu-item')];
+  if (items.length === 0) return;
+  const current = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const next =
+      event.key === 'ArrowDown' ? (current + 1) % items.length : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
+});
 
 function openCommitMenu(hash: string, x: number, y: number): void {
   openMenu(
@@ -551,10 +578,20 @@ function renderBranches(): void {
       name.className = 'branch-name';
       name.textContent = branch.name;
       row.append(branchIcon, marker, name);
-      row.addEventListener('click', () => {
+      const activateBranch = (): void => {
         filterBranch.value = filterBranch.value === branch.name ? '' : branch.name;
         renderBranches();
         postFilter();
+      };
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-label', `Filter log by branch ${branch.name}`);
+      row.addEventListener('click', activateBranch);
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          activateBranch();
+        }
       });
       branchesList.append(row);
     }
@@ -578,6 +615,7 @@ function createCommitRow(commit: CommitListEntry): HTMLElement {
   row.className = 'commit-row';
   if (commit.hash === state.selectedHash) row.classList.add('selected');
   row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', commit.hash === state.selectedHash ? 'true' : 'false');
   row.tabIndex = 0;
   row.dataset['hash'] = commit.hash;
   row.title = `${commit.hash}\n${commit.subject}\n${commit.authorName}`;
@@ -635,7 +673,9 @@ function selectCommit(commit: CommitListEntry): void {
   state.selectedParent = commit.parents[0] ?? EMPTY_TREE_HASH;
   state.selectedFile = undefined;
   for (const row of commitList.querySelectorAll<HTMLElement>('.commit-row')) {
-    row.classList.toggle('selected', row.dataset['hash'] === commit.hash);
+    const isSelected = row.dataset['hash'] === commit.hash;
+    row.classList.toggle('selected', isSelected);
+    row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
   }
   vscode.postMessage({
     v: PROTOCOL_VERSION,
@@ -708,7 +748,7 @@ function renderFiles(): void {
     name.className = 'file-path';
     name.textContent = file.originalPath ? `${file.originalPath} → ${file.path}` : file.path;
     item.append(badge, name);
-    item.addEventListener('click', () => {
+    const activateFile = (): void => {
       state.selectedFile = file.path;
       renderFiles();
       if (!state.selectedHash || !state.selectedParent) return;
@@ -719,6 +759,16 @@ function renderFiles(): void {
         repoId: state.selectedRepoId,
         payload: { hash: state.selectedHash, parentHash: state.selectedParent, path: file.path },
       });
+    };
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-label', `Open diff for ${file.path}`);
+    item.addEventListener('click', activateFile);
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        activateFile();
+      }
     });
     filesList.append(item);
   }

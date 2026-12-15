@@ -772,7 +772,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
       <section class="changes-pane">
         <div id="changes" class="changes"></div>
       </section>
-      <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize changes pane"></div>
+      <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize changes pane" tabindex="0"></div>
       <section class="diff-pane">
         <div class="pane-title">
           <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>

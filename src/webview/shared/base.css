@@ -221,3 +221,17 @@ button:disabled {
   opacity: 0.7;
   font-style: italic;
 }
+
+/* Visible keyboard focus everywhere, including custom clickable rows. */
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.file-row:focus-visible,
+.branch-row:focus-visible,
+.line-selectable:focus-visible,
+.commit-row:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}

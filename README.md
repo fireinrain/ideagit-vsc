@@ -160,6 +160,14 @@ run `IdeaGit: Open Git Log`.
 | `ideagit.log.autoRefresh` | `true` | Reload the Log when HEAD changes |
 | `ideagit.git.executable` | `""` | Git executable; empty means `git` from `PATH` |
 
+## Accessibility
+
+- Webview controls carry `aria-label`s and are keyboard operable:
+  commit/branch/file rows (`Enter`/`Space`), selectable diff lines
+  (checkbox semantics), splitters (`Arrow` keys, `Shift` for larger steps),
+  and the commit context menu (`Arrow` keys, `Escape`).
+- Focus is always visible through VS Code's focus border.
+
 ## Keybindings
 
 | Command | Windows / Linux | macOS |

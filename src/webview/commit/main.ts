@@ -104,6 +104,20 @@ horizontalSplitter.addEventListener('pointerdown', (event) => {
   horizontalSplitter.addEventListener('pointercancel', onUp);
 });
 
+horizontalSplitter.addEventListener('keydown', (event) => {
+  const step = event.shiftKey ? 64 : 16;
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  // The changes list is above the splitter: ArrowDown grows it.
+  changesHeight = clamp(
+    changesHeight + (event.key === 'ArrowDown' ? step : -step),
+    MIN_CHANGES_HEIGHT,
+    MAX_CHANGES_HEIGHT,
+  );
+  applyLayout();
+  persistLayout();
+});
+
 applyLayout();
 
 window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) => {
@@ -490,6 +504,15 @@ function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement 
       payload: { path: item.path, group },
     });
   });
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.setAttribute('aria-label', `Select ${group} change ${item.path}`);
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      row.click();
+    }
+  });
   return row;
 }
 
@@ -648,12 +671,25 @@ function createHunkView(
       if (canApply && (line.startsWith('+') || line.startsWith('-'))) {
         const index = bodyIndex;
         lineElement.classList.add('line-selectable');
+        lineElement.tabIndex = 0;
+        lineElement.setAttribute('role', 'checkbox');
+        lineElement.setAttribute('aria-checked', 'false');
+        lineElement.setAttribute('aria-label', `Select line ${bodyIndex + 1} for staging`);
         lineElement.title = 'Click to select this line for staging';
-        lineElement.addEventListener('click', () => {
+        const toggle = (): void => {
           if (selection.has(index)) selection.delete(index);
           else selection.add(index);
-          lineElement.classList.toggle('line-selected', selection.has(index));
+          const selectedNow = selection.has(index);
+          lineElement.classList.toggle('line-selected', selectedNow);
+          lineElement.setAttribute('aria-checked', selectedNow ? 'true' : 'false');
           updateButton();
+        };
+        lineElement.addEventListener('click', toggle);
+        lineElement.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            toggle();
+          }
         });
       }
       body.append(lineElement);
