@@ -61,9 +61,9 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   "Mark Resolved" (the file is staged only after Git confirms that unmerged
   entries are gone), or take one side (stage 2/3) with operation-aware labels.
 - Branches view (native tree): local/remote/tag groups with HEAD, remote and
-  ahead/behind markers; create, checkout, rename and delete local branches,
-  merge into current, rebase current onto a selected branch, and set/unset
-  upstream tracking.
+  ahead/behind markers; create, checkout (including remote branches as
+  tracking branches), rename and delete local branches, merge into current,
+  rebase current onto a selected branch, and set/unset upstream tracking.
   Checkout preflights dirty state and in-progress operations, delete refuses
   the current branch or one used by another worktree and asks before removing
   unmerged history. Merge/rebase conflicts keep Git's operation state and link

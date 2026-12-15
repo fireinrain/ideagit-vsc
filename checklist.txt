@@ -49,6 +49,7 @@
 [x] Fetch / Push / Pull (explicit pull strategy, never force, never auto-stash)
 [x] Upstream management (set/unset for local branches; Branches view shows the tracking ref)
 [x] Branch create/checkout/rename/delete UI (local branches; merged/current/worktree checks)
+[x] Remote branch checkout (creates a local tracking branch)
 [x] Merge / rebase commands from the UI (conflicts keep operation state and link to Continue/Skip/Abort)
 [ ] Force push (with lease) - intentionally not exposed
 [ ] fetch --prune - not exposed

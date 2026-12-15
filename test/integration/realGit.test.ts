@@ -1022,6 +1022,30 @@ describe('GitRepository (CLI port)', () => {
     expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a\n');
     expect(repo.gitRaw('status', '--porcelain').toString('utf8').trim()).toBe('');
   });
+  it('checks out a remote branch as a tracking branch', async () => {
+    const remoteParent = mkdtempSync(path.join(tmpdir(), 'ideagit-track-'));
+    extraDirs.push(remoteParent);
+    const remotePath = path.join(remoteParent, 'origin.git');
+    execFileSync('git', ['init', '--bare', '-b', 'main', remotePath], { stdio: 'ignore' });
+
+    const repo = fixture();
+    repo.write('a.txt', 'a');
+    repo.commit('first');
+    repo.git('remote', 'add', 'origin', remotePath);
+    repo.git('push', '-u', 'origin', 'main');
+    repo.git('push', 'origin', 'main:refs/heads/feature/remote');
+
+    const git = await cliRepository(repo);
+    await git.fetch('origin');
+    expect(await git.localBranchExists('feature/remote')).toBe(false);
+
+    await git.checkoutTrackingBranch('feature/remote', 'origin/feature/remote');
+    expect(repo.git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature/remote');
+    expect(repo.git('for-each-ref', '--format=%(upstream:short)', 'refs/heads/feature/remote')).toBe(
+      'origin/feature/remote',
+    );
+    expect(await git.localBranchExists('feature/remote')).toBe(true);
+  });
 });
 
 describe('GitRunner', () => {

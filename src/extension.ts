@@ -273,7 +273,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.shelf.refresh', () => shelfTree.refresh()),
     vscode.commands.registerCommand('ideagit.branch.create', () => branchService.create()),
     vscode.commands.registerCommand('ideagit.branch.checkout', (node?: BranchNode) =>
-      branchService.checkout(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),
+      branchService.checkout(
+        node
+          ? {
+              repoId: node.repoId,
+              branchName: node.ref.shortName,
+              ...(node.ref.kind === 'remote' || node.ref.kind === 'tag' || node.ref.kind === 'branch'
+                ? { kind: node.ref.kind }
+                : {}),
+            }
+          : undefined,
+      ),
     ),
     vscode.commands.registerCommand('ideagit.branch.rename', (node?: BranchNode) =>
       branchService.rename(node ? { repoId: node.repoId, branchName: node.ref.shortName } : undefined),

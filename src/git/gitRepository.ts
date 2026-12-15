@@ -289,6 +289,23 @@ export class GitRepository {
     });
   }
 
+  /** Creates a local branch tracking a remote-tracking ref and checks it out. */
+  async checkoutTrackingBranch(localName: string, remoteRef: string): Promise<void> {
+    await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      await this.exec(['checkout', '-b', localName, '--track', remoteRef]);
+    });
+  }
+
+  async localBranchExists(name: string): Promise<boolean> {
+    const result = await this.runner.run({
+      args: ['show-ref', '--verify', '--quiet', `refs/heads/${name}`],
+      cwd: this.rootPath,
+    });
+    if (result.exitCode === 0) return true;
+    if (result.exitCode === 1) return false;
+    throw new GitCommandError(classifyGitFailure(result.exitCode, result.stderr.toString('utf8')));
+  }
+
   async renameBranch(oldName: string, newName: string): Promise<void> {
     await this.runner.runMutation(this.identity.commonGitDir, async () => {
       await this.exec(['branch', '-m', oldName, newName]);

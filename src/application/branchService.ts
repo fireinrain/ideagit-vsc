@@ -8,6 +8,8 @@ import { pickRepository } from './repositoryPicker';
 export interface BranchTarget {
   repoId: RepositoryId;
   branchName: string;
+  /** 'remote' means a remote-tracking branch that needs a local tracking branch. */
+  kind?: 'branch' | 'remote' | 'tag';
 }
 
 /**
@@ -58,6 +60,11 @@ export class BranchService {
   }
 
   async checkout(target?: BranchTarget): Promise<void> {
+    if (target?.kind === 'remote') {
+      const entry = this.registry.get(target.repoId);
+      if (entry) await this.checkoutRemote(entry, target.branchName);
+      return;
+    }
     const resolved = await this.resolveLocalBranch(target);
     if (!resolved) return;
     await this.checkoutWithPreflight(resolved.entry, resolved.branchName, false);
@@ -335,22 +342,7 @@ export class BranchService {
     branchName: string,
     create: boolean,
   ): Promise<void> {
-    const status = await entry.git.status();
-    const operation = await entry.git.operationState(status);
-    if (operation.kind !== 'idle') {
-      void vscode.window.showErrorMessage(
-        `Cannot switch branches while a ${operation.kind} operation is in progress. Finish or abort it first.`,
-      );
-      return;
-    }
-    if (status.changes.length > 0) {
-      const answer = await vscode.window.showWarningMessage(
-        `Switching to '${branchName}' with ${status.changes.length} uncommitted change(s) may fail or carry them along. No stash will be created.`,
-        { modal: true },
-        'Checkout Anyway',
-      );
-      if (answer !== 'Checkout Anyway') return;
-    }
+    if (!(await this.confirmCheckout(entry, `'${branchName}'`))) return;
     try {
       await entry.git.checkoutBranch(branchName, create);
     } catch (error) {
@@ -359,6 +351,59 @@ export class BranchService {
     }
     await this.refresh.refresh(entry.identity.repoId);
     vscode.window.setStatusBarMessage(`Checked out '${branchName}'`, 3000);
+  }
+
+  /** Shared preflight for any branch switch: idle operation + dirty warning. */
+  private async confirmCheckout(entry: RegisteredRepository, description: string): Promise<boolean> {
+    const status = await entry.git.status();
+    const operation = await entry.git.operationState(status);
+    if (operation.kind !== 'idle') {
+      void vscode.window.showErrorMessage(
+        `Cannot switch branches while a ${operation.kind} operation is in progress. Finish or abort it first.`,
+      );
+      return false;
+    }
+    if (status.changes.length > 0) {
+      const answer = await vscode.window.showWarningMessage(
+        `Switching to ${description} with ${status.changes.length} uncommitted change(s) may fail or carry them along. No stash will be created.`,
+        { modal: true },
+        'Checkout Anyway',
+      );
+      if (answer !== 'Checkout Anyway') return false;
+    }
+    return true;
+  }
+
+  private async checkoutRemote(entry: RegisteredRepository, shortName: string): Promise<void> {
+    const slash = shortName.indexOf('/');
+    if (slash <= 0 || slash === shortName.length - 1) {
+      void vscode.window.showErrorMessage(`Unexpected remote branch name: ${shortName}`);
+      return;
+    }
+    const branchName = shortName.slice(slash + 1);
+
+    if (await entry.git.localBranchExists(branchName)) {
+      const answer = await vscode.window.showWarningMessage(
+        `Local branch '${branchName}' already exists. Check it out instead?`,
+        { modal: true },
+        'Checkout Local',
+      );
+      if (answer !== 'Checkout Local') return;
+      await this.checkoutWithPreflight(entry, branchName, false);
+      return;
+    }
+
+    if (!(await this.confirmCheckout(entry, `a new local branch '${branchName}' tracking '${shortName}'`))) {
+      return;
+    }
+    try {
+      await entry.git.checkoutTrackingBranch(branchName, shortName);
+    } catch (error) {
+      this.fail('Checkout failed', error);
+      return;
+    }
+    await this.refresh.refresh(entry.identity.repoId);
+    vscode.window.setStatusBarMessage(`Checked out '${branchName}' tracking '${shortName}'`, 3000);
   }
 
   private async resolveLocalBranch(

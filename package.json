@@ -698,6 +698,11 @@
           "group": "inline@1"
         },
         {
+          "command": "ideagit.branch.checkout",
+          "when": "view == ideagit.branches && viewItem == ideagit.branchRemote",
+          "group": "inline@1"
+        },
+        {
           "command": "ideagit.branch.rename",
           "when": "view == ideagit.branches && viewItem == ideagit.branchLocal",
           "group": "inline@2"
