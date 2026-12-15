@@ -8,14 +8,13 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import type { ParsedLogEntry } from '../git/parsers/log';
 import { pickRepository } from './repositoryPicker';
-
-type RebaseAction = 'pick' | 'edit' | 'squash' | 'fixup' | 'drop';
+import { buildRebaseTodo, summarizeActions, validateTodo, type RebaseAction } from './rebaseTodo';
 
 /**
  * Interactive rebase without leaving the extension: the todo list is collected
  * through QuickPicks, written to a temporary file, and injected through a
- * fixed sequence-editor script. Supports pick/edit/squash/fixup/drop; reword
- * and reordering are not in this first version.
+ * fixed sequence-editor script. Supports pick/edit/reword/squash/fixup/drop;
+ * reordering is not supported yet.
  */
 export class InteractiveRebaseService {
   constructor(
@@ -60,23 +59,36 @@ export class InteractiveRebaseService {
 
     const actions = await this.chooseActions(commits);
     if (!actions) return;
-    const todo = commits.map(
-      (commit) => `${actions.get(commit.hash) ?? 'pick'} ${commit.hash} ${commit.message.split('\n')[0] ?? ''}`,
-    );
-    const invalid = validateTodo(todo);
+
+    const rewordMessages = new Map<string, string>();
+    for (const commit of commits) {
+      if (actions.get(commit.hash) !== 'reword') continue;
+      const [subject = '', ...bodyLines] = commit.message.split('\n');
+      const next = await vscode.window.showInputBox({
+        title: `Reword ${commit.hash.slice(0, 8)}`,
+        prompt: 'New commit subject (the body is preserved)',
+        value: subject,
+        ignoreFocusOut: true,
+      });
+      if (next === undefined) return;
+      const body = bodyLines.join('\n');
+      rewordMessages.set(commit.hash, body ? `${next}\n${body}` : next);
+    }
+
+    const invalid = validateTodo(buildRebaseTodo(commits, actions, (hash) => `<${hash.slice(0, 8)}>`));
     if (invalid) {
       void vscode.window.showErrorMessage(invalid);
       return;
     }
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Rewrite ${commits.length} commit(s)? ${summarize(todo)}. This rewrites local history; published commits would need a force push.`,
+      `Rewrite ${commits.length} commit(s)? ${summarizeActions(actions)}. This rewrites local history; published commits would need a force push.`,
       { modal: true },
       'Rebase',
     );
     if (confirmation !== 'Rebase') return;
 
-    await this.execute(entry, chosenBase, todo);
+    await this.execute(entry, chosenBase, commits, actions, rewordMessages);
   }
 
   private async pickBase(entry: RegisteredRepository): Promise<string | undefined> {
@@ -114,7 +126,11 @@ export class InteractiveRebaseService {
     if (!fixups) return undefined;
     const afterFixup = afterSquash.filter((commit) => !fixups.has(commit.hash));
 
-    const edits = await this.multiPick(afterFixup, 'Commits to EDIT (stop to amend)');
+    const rewords = await this.multiPick(afterFixup, 'Commits to REWORD (edit the message)');
+    if (!rewords) return undefined;
+    const afterReword = afterFixup.filter((commit) => !rewords.has(commit.hash));
+
+    const edits = await this.multiPick(afterReword, 'Commits to EDIT (stop to amend)');
     if (!edits) return undefined;
 
     const actions = new Map<string, RebaseAction>();
@@ -127,9 +143,11 @@ export class InteractiveRebaseService {
             ? 'squash'
             : fixups.has(commit.hash)
               ? 'fixup'
-              : edits.has(commit.hash)
-                ? 'edit'
-                : 'pick',
+              : rewords.has(commit.hash)
+                ? 'reword'
+                : edits.has(commit.hash)
+                  ? 'edit'
+                  : 'pick',
       );
     }
     return actions;
@@ -151,11 +169,28 @@ export class InteractiveRebaseService {
     return picked ? new Set(picked.map((item) => item.hash)) : undefined;
   }
 
-  private async execute(entry: RegisteredRepository, base: string, todo: string[]): Promise<void> {
+  private async execute(
+    entry: RegisteredRepository,
+    base: string,
+    commits: ParsedLogEntry[],
+    actions: Map<string, RebaseAction>,
+    rewordMessages: Map<string, string>,
+  ): Promise<void> {
     const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ideagit-rebase-'));
     const todoFile = path.join(tempDir, 'todo');
     const script = path.join(tempDir, 'sequence-editor.sh');
     try {
+      const messageFiles = new Map<string, string>();
+      for (const [hash, message] of rewordMessages) {
+        const file = path.join(tempDir, `reword-${hash}.txt`);
+        await fs.writeFile(file, message, 'utf8');
+        messageFiles.set(hash, file);
+      }
+      const todo = buildRebaseTodo(
+        commits,
+        actions,
+        (hash) => messageFiles.get(hash) ?? path.join(tempDir, `reword-${hash}.txt`),
+      );
       await fs.writeFile(todoFile, `${todo.join('\n')}\n`, 'utf8');
       await fs.writeFile(script, '#!/bin/sh\ncat "$IDEAGIT_TODO_FILE" > "$1"\n', 'utf8');
       await fs.chmod(script, 0o755);
@@ -206,23 +241,4 @@ export class InteractiveRebaseService {
     this.logger.error(title, error);
     void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
   }
-}
-
-function validateTodo(todo: string[]): string | undefined {
-  const kept = todo.filter((line) => !line.startsWith('drop '));
-  if (kept.length === 0) return 'Cannot drop every commit in the rebase.';
-  const first = kept[0] as string;
-  if (first.startsWith('squash ') || first.startsWith('fixup ')) {
-    return 'The first remaining commit cannot be squashed or fixed up: there is no previous commit.';
-  }
-  return undefined;
-}
-
-function summarize(todo: string[]): string {
-  const counts = new Map<string, number>();
-  for (const line of todo) {
-    const action = line.split(' ')[0] ?? 'pick';
-    counts.set(action, (counts.get(action) ?? 0) + 1);
-  }
-  return [...counts].map(([action, count]) => `${count} ${action}`).join(', ');
 }

@@ -905,7 +905,16 @@ describe('GitRepository (CLI port)', () => {
     extraDirs.push(tempDir);
     const todoFile = path.join(tempDir, 'todo');
     const script = path.join(tempDir, 'sequence-editor.sh');
-    writeFileSync(todoFile, [`pick ${second} two`, `drop ${third} three`].join('\n') + '\n');
+    const rewordFile = path.join(tempDir, 'reword.txt');
+    writeFileSync(rewordFile, 'two reworded\n');
+    writeFileSync(
+      todoFile,
+      [
+        `pick ${second} two`,
+        `exec git commit --amend --no-verify --no-edit -F '${rewordFile}'`,
+        `drop ${third} three`,
+      ].join('\n') + '\n',
+    );
     writeFileSync(script, '#!/bin/sh\ncat "$IDEAGIT_TODO_FILE" > "$1"\n');
     chmodSync(script, 0o755);
 
@@ -915,7 +924,7 @@ describe('GitRepository (CLI port)', () => {
       IDEAGIT_TODO_FILE: todoFile,
     });
 
-    expect(repo.git('log', '--format=%s')).toBe('two\none');
+    expect(repo.git('log', '--format=%s')).toBe('two reworded\none');
     expect(existsSync(path.join(repo.dir, 'c.txt'))).toBe(false);
     expect(existsSync(path.join(repo.dir, 'b.txt'))).toBe(true);
   });
