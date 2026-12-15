@@ -1,7 +1,26 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M7 5.5v13" stroke="#8B95A5" stroke-width="2.4" stroke-linecap="round"/>
-  <path d="M7 13c0-3.3 2.7-6 6-6h4" stroke="#4F9CF9" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="7" cy="5.5" r="2.6" fill="#4F9CF9"/>
-  <circle cx="7" cy="18.5" r="2.6" fill="#8B95A5"/>
-  <circle cx="17" cy="7" r="2.6" fill="#4F9CF9"/>
+  <defs>
+    <linearGradient id="ideagit-bg" x1="12" y1="0" x2="12" y2="24" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2A3441"/>
+      <stop offset="1" stop-color="#161C24"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="url(#ideagit-bg)" stroke="#3B4757"/>
+
+  <!-- main trunk -->
+  <path d="M7 5v14" stroke="#4F9CF9" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- branch out -->
+  <path d="M7 12C7 9 9.5 8 13 8" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- feature line -->
+  <path d="M13 8v7" stroke="#34D399" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- merge back -->
+  <path d="M13 15c0 3-3 4-6 4" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- commit nodes -->
+  <circle cx="7" cy="5" r="2.2" fill="#4F9CF9" stroke="#1B222C" stroke-width="1.2"/>
+  <circle cx="7" cy="12" r="2.2" fill="#4F9CF9" stroke="#1B222C" stroke-width="1.2"/>
+  <circle cx="7" cy="19" r="2.2" fill="#4F9CF9" stroke="#1B222C" stroke-width="1.2"/>
+  <circle cx="13" cy="8" r="2.2" fill="#34D399" stroke="#1B222C" stroke-width="1.2"/>
+  <circle cx="13" cy="15" r="2.2" fill="#F59E0B" stroke="#1B222C" stroke-width="1.2"/>
 </svg>
