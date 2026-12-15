@@ -8,6 +8,7 @@ import type { Logger } from '../common/logger';
 import { GitCommandError, type PullStrategy } from '../git/gitRepository';
 import { summarizeBatch, type BatchResult, type BatchStatus } from './batchSummary';
 import { parseUpstream } from '../domain/repository/upstreamTarget';
+import { t } from '../common/i18n';
 
 /** fetch --prune is opt-in: it deletes remote-tracking refs. */
 function fetchPrune(): boolean {
@@ -72,7 +73,7 @@ export class RemoteService {
   ): Promise<void> {
     const repos = this.registry.all();
     if (repos.length === 0) {
-      void vscode.window.showErrorMessage('No Git repository found.');
+      void vscode.window.showErrorMessage(t('No Git repository found.'));
       return;
     }
     const controller = new AbortController();
@@ -80,7 +81,7 @@ export class RemoteService {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `${kind} all repositories…`,
+        title: t('{0} all repositories…', kind),
         cancellable: true,
       },
       async (progress, token) => {
@@ -106,21 +107,22 @@ export class RemoteService {
 
     const summary = summarizeBatch(results);
     if (controller.signal.aborted) {
-      vscode.window.setStatusBarMessage(`${kind} cancelled: ${summary.message}`, 4000);
+      vscode.window.setStatusBarMessage(t('{0} cancelled: {1}', kind, summary.message), 4000);
       return;
     }
     if (summary.failed > 0) {
-      void vscode.window.showWarningMessage(`${kind} finished with failures. ${summary.failures.join(' | ')}`);
+      void vscode.window.showWarningMessage(t('{0} finished with failures. {1}', kind, summary.failures.join(' | ')));
     } else {
-      vscode.window.setStatusBarMessage(`${kind} completed: ${summary.message}`, 4000);
+      vscode.window.setStatusBarMessage(t('{0} completed: {1}', kind, summary.message), 4000);
     }
   }
 
-  async fetch(candidate?: RepositoryId): Promise<void> {    const entry = await pickRepository(this.registry, candidate);
+  async fetch(candidate?: RepositoryId): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
     if (!entry) return;
     const remotes = await entry.git.remotes();
     if (remotes.length === 0) {
-      void vscode.window.showErrorMessage('No remote configured for this repository.');
+      void vscode.window.showErrorMessage(t('No remote configured for this repository.'));
       return;
     }
 
@@ -129,8 +131,8 @@ export class RemoteService {
       remote = remotes[0];
     } else {
       const picked = await vscode.window.showQuickPick(
-        [{ label: 'All remotes', value: undefined }, ...remotes.map((name) => ({ label: name, value: name }))],
-        { placeHolder: 'Fetch from…' },
+        [{ label: t('All remotes'), value: undefined }, ...remotes.map((name) => ({ label: name, value: name }))],
+        { placeHolder: t('Fetch from…') },
       );
       if (!picked) return;
       remote = picked.value;
@@ -140,7 +142,7 @@ export class RemoteService {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `Fetching ${remote ?? 'all remotes'}…`,
+        title: t('Fetching {0}…', remote ?? t('all remotes')),
         cancellable: true,
       },
       async (_progress, token) => {
@@ -148,13 +150,13 @@ export class RemoteService {
         try {
           await entry.git.fetch(remote, controller.signal, fetchPrune());
         } catch (error) {
-          if (!controller.signal.aborted) this.fail('Fetch failed', error);
+          if (!controller.signal.aborted) this.fail(t('Fetch failed'), error);
           return;
         }
       },
     );
     await this.refresh.refresh(entry.identity.repoId);
-    if (!controller.signal.aborted) vscode.window.setStatusBarMessage('Fetch completed', 3000);
+    if (!controller.signal.aborted) vscode.window.setStatusBarMessage(t('Fetch completed'), 3000);
   }
 
   async push(candidate?: RepositoryId): Promise<void> {
@@ -164,7 +166,7 @@ export class RemoteService {
     const status = await entry.git.status();
     const branch = status.branch.head;
     if (!branch || branch === '(detached)') {
-      void vscode.window.showErrorMessage('Cannot push from a detached HEAD. Check out a branch first.');
+      void vscode.window.showErrorMessage(t('Cannot push from a detached HEAD. Check out a branch first.'));
       return;
     }
 
@@ -179,14 +181,14 @@ export class RemoteService {
     } else {
       const remotes = await entry.git.remotes();
       if (remotes.length === 0) {
-        void vscode.window.showErrorMessage('No remote configured for this repository.');
+        void vscode.window.showErrorMessage(t('No remote configured for this repository.'));
         return;
       }
       const picked =
         remotes.length === 1
           ? remotes[0]
           : await vscode.window.showQuickPick(remotes, {
-              placeHolder: `Remote for '${branch}' (no upstream configured)`,
+              placeHolder: t("Remote for '{0}' (no upstream configured)", branch),
             });
       if (!picked) return;
       remote = picked;
@@ -195,18 +197,18 @@ export class RemoteService {
     }
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Push '${branch}' to ${remote}/${remoteBranch}?`,
+      t("Push '{0}' to {1}/{2}?", branch, remote, remoteBranch),
       { modal: true },
-      'Push',
+      t('Push'),
     );
-    if (confirmation !== 'Push') return;
+    if (confirmation !== t('Push')) return;
 
     const controller = new AbortController();
     let pushed = false;
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `Pushing ${branch} to ${remote}/${remoteBranch}…`,
+        title: t('Pushing {0} to {1}/{2}…', branch, remote, remoteBranch),
         cancellable: true,
       },
       async (_progress, token) => {
@@ -221,7 +223,7 @@ export class RemoteService {
       },
     );
     await this.refresh.refresh(entry.identity.repoId);
-    if (pushed) vscode.window.showInformationMessage(`Pushed '${branch}' to ${remote}/${remoteBranch}.`);
+    if (pushed) vscode.window.showInformationMessage(t("Pushed '{0}' to {1}/{2}.", branch, remote, remoteBranch));
   }
 
   async pull(candidate?: RepositoryId): Promise<void> {
@@ -231,14 +233,14 @@ export class RemoteService {
     const status = await entry.git.status();
     const branch = status.branch.head;
     if (!branch || branch === '(detached)') {
-      void vscode.window.showErrorMessage('Cannot pull into a detached HEAD. Check out a branch first.');
+      void vscode.window.showErrorMessage(t('Cannot pull into a detached HEAD. Check out a branch first.'));
       return;
     }
     const upstream = status.branch.upstream;
     const target = parseUpstream(upstream);
     if (!target) {
       void vscode.window.showErrorMessage(
-        'No upstream configured for this branch. Set an upstream (for example by pushing once) before pulling.',
+        t('No upstream configured for this branch. Set an upstream (for example by pushing once) before pulling.'),
       );
       return;
     }
@@ -248,29 +250,29 @@ export class RemoteService {
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
       void vscode.window.showErrorMessage(
-        `Cannot pull while a ${operation.kind} operation is in progress. Finish or abort it first.`,
+        t('Cannot pull while a {0} operation is in progress. Finish or abort it first.', operation.kind),
       );
       return;
     }
 
     const picked = await vscode.window.showQuickPick(
       [
-        { label: 'Merge', value: 'merge' as const, description: 'git pull --no-rebase (may create a merge commit)' },
-        { label: 'Rebase', value: 'rebase' as const, description: 'git pull --rebase (replays local commits on top)' },
-        { label: 'Fast-forward only', value: 'ff-only' as const, description: 'Fail when the branch has diverged' },
+        { label: t('Merge'), value: 'merge' as const, description: t('git pull --no-rebase (may create a merge commit)') },
+        { label: t('Rebase'), value: 'rebase' as const, description: t('git pull --rebase (replays local commits on top)') },
+        { label: t('Fast-forward only'), value: 'ff-only' as const, description: t('Fail when the branch has diverged') },
       ],
-      { placeHolder: `Pull strategy for ${remote}/${remoteBranch} into ${branch}` },
+      { placeHolder: t('Pull strategy for {0}/{1} into {2}', remote, remoteBranch, branch) },
     );
     if (!picked) return;
     const strategy: PullStrategy = picked.value;
 
     if (status.changes.length > 0) {
       const answer = await vscode.window.showWarningMessage(
-        `Pulling with ${status.changes.length} uncommitted change(s) may fail or modify them (${strategy}). No stash will be created.`,
+        t('Pulling with {0} uncommitted change(s) may fail or modify them ({1}). No stash will be created.', status.changes.length, strategy),
         { modal: true },
-        'Pull Anyway',
+        t('Pull Anyway'),
       );
-      if (answer !== 'Pull Anyway') return;
+      if (answer !== t('Pull Anyway')) return;
     }
 
     const controller = new AbortController();
@@ -278,7 +280,7 @@ export class RemoteService {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `Pulling ${remote}/${remoteBranch} (${strategy})…`,
+        title: t('Pulling {0}/{1} ({2})…', remote, remoteBranch, strategy),
         cancellable: true,
       },
       async (_progress, token) => {
@@ -294,21 +296,23 @@ export class RemoteService {
           if (after.kind !== 'idle') {
             void vscode.window
               .showWarningMessage(
-                `Pull stopped with ${after.kind} conflicts${after.conflicts > 0 ? ` (${after.conflicts} file(s))` : ''}. Resolve them, then continue or abort the operation.`,
-                'Open Git Log',
+                after.conflicts > 0
+                  ? t('Pull stopped with {0} conflicts ({1} file(s)). Resolve them, then continue or abort the operation.', after.kind, after.conflicts)
+                  : t('Pull stopped with {0} conflicts. Resolve them, then continue or abort the operation.', after.kind),
+                t('Open Git Log'),
               )
               .then((action) => {
-                if (action === 'Open Git Log') void vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
+                if (action === t('Open Git Log')) void vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
               });
             return;
           }
-          this.fail('Pull failed', error);
+          this.fail(t('Pull failed'), error);
           return;
         }
       },
     );
     await this.refresh.refresh(entry.identity.repoId);
-    if (pulled) vscode.window.showInformationMessage(`Pulled ${remote}/${remoteBranch} (${strategy}).`);
+    if (pulled) vscode.window.showInformationMessage(t('Pulled {0}/{1} ({2}).', remote, remoteBranch, strategy));
   }
 
   private fail(title: string, error: unknown): void {
@@ -319,17 +323,17 @@ export class RemoteService {
         : error instanceof Error
           ? error.message
           : String(error);
-    void vscode.window.showErrorMessage(`${title}: ${message}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, message));
   }
 
   private failPush(error: unknown): void {
     if (error instanceof GitCommandError && /non-fast-forward|\[rejected\]/i.test(error.failure.stderr)) {
       this.logger.warn('Push rejected: non-fast-forward');
       void vscode.window.showErrorMessage(
-        'Push rejected: the remote has commits you do not have. Pull or rebase first, then push again.',
+        t('Push rejected: the remote has commits you do not have. Pull or rebase first, then push again.'),
       );
       return;
     }
-    this.fail('Push failed', error);
+    this.fail(t('Push failed'), error);
   }
 }
