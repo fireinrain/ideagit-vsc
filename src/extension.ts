@@ -148,6 +148,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   // Per-repository operation state drives the `ideagit.operationInProgress`
   // context key used by the Continue/Abort menu items.
   const operationStates = new Map<RepositoryId, string>();
+  const conflictRepositories = new Set<RepositoryId>();
 
   const refreshUris = (uris: readonly vscode.Uri[]): void => {
     const seen = new Set<RepositoryId>();
@@ -218,6 +219,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.abortOperation', (repoId?: string) =>
       operationService.abortOperation(repoId as RepositoryId | undefined),
     ),
+    vscode.commands.registerCommand('ideagit.conflict.next', () => commitView.navigateConflict(1)),
+    vscode.commands.registerCommand('ideagit.conflict.previous', () => commitView.navigateConflict(-1)),
     vscode.commands.registerCommand('ideagit.skipOperation', (repoId?: string) =>
       operationService.skipOperation(repoId as RepositoryId | undefined),
     ),
@@ -335,6 +338,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
         'ideagit.canSkipOperation',
         kinds.some((kind) => kind === 'rebase' || kind === 'cherry-pick' || kind === 'revert'),
       );
+      if (snapshot.changes.merge > 0) conflictRepositories.add(snapshot.repoId);
+      else conflictRepositories.delete(snapshot.repoId);
+      void vscode.commands.executeCommand('setContext', 'ideagit.hasConflicts', conflictRepositories.size > 0);
     }),
   );
 

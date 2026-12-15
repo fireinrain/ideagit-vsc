@@ -62,6 +62,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
 - Conflict files in the Commit view: open the native VS Code Merge Editor,
   "Mark Resolved" (the file is staged only after Git confirms that unmerged
   entries are gone), or take one side (stage 2/3) with operation-aware labels.
+- Next / previous conflict navigation from the Commit view title (wraps
+  around, opens each conflict in the Merge Editor).
 - Branches view (native tree): local/remote/tag groups with HEAD, remote and
   ahead/behind markers; create, checkout (including remote branches as
   tracking branches), rename and delete local branches, merge into current,

@@ -24,6 +24,7 @@ import type { CommitChecksService } from '../application/commitCheckRegistry';
 import type { LayoutStore } from '../persistence/layoutStore';
 import type { ChangelistService } from '../application/changelistService';
 import type { CommitMessageStore } from '../persistence/commitMessageStore';
+import { nextConflictIndex } from '../domain/operation/conflictNavigation';
 import { listIdForPath, stagedPathsOutsideChangelist, type RepositoryChangelists } from '../domain/changelist/changelistState';
 
 export interface CommitViewDeps {
@@ -54,6 +55,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private requestSeq = 0;
   private busyCount = 0;
   private disposed = false;
+  private readonly conflictCursor = new Map<RepositoryId, number>();
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
@@ -623,6 +625,24 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     } finally {
       this.setBusy(false);
     }
+  }
+
+  /** Cycles through conflicted files and opens each in the merge editor. */
+  async navigateConflict(direction: 1 | -1): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const snapshot = await this.deps.changes.getChanges(repoId);
+    const conflicts = snapshot?.groups.conflicted ?? [];
+    if (conflicts.length === 0) {
+      void vscode.window.showInformationMessage('No merge conflicts in this repository.');
+      return;
+    }
+    const index = nextConflictIndex(this.conflictCursor.get(repoId) ?? -1, conflicts.length, direction);
+    this.conflictCursor.set(repoId, index);
+    const item = conflicts[index];
+    if (!item) return;
+    vscode.window.setStatusBarMessage(`Conflict ${index + 1}/${conflicts.length}: ${item.path}`, 5000);
+    await this.openMergeEditor(item.path, 'conflicted');
   }
 
   private async openMergeEditor(filePath: string, group: ChangeGroupId): Promise<void> {

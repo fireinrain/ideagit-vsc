@@ -23,6 +23,7 @@ All UI icons come from the IntelliJ Platform icon catalog:
 | `update` | `AllIcons/expui/vcs/update` |
 | `abort` | `AllIcons/expui/vcs/abort` |
 | `arrowRight` | `AllIcons/expui/vcs/arrowRight` |
+| `arrowLeft` | `AllIcons/expui/vcs/arrowLeft` |
 | `changes` | `AllIcons/expui/vcs/changes` |
 | `history` | `AllIcons/expui/general/history` |
 | `locked` | `AllIcons/expui/general/locked` |

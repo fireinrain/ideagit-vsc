@@ -462,6 +462,24 @@
         }
       },
       {
+        "command": "ideagit.conflict.next",
+        "title": "Next Conflict",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowRight.svg",
+          "dark": "resources/icons/arrowRight_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.conflict.previous",
+        "title": "Previous Conflict",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/arrowLeft.svg",
+          "dark": "resources/icons/arrowLeft_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.fileHistory",
         "title": "Show File History",
         "category": "IdeaGit",
@@ -515,6 +533,16 @@
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "ideagit.conflict.previous",
+          "when": "view == ideagit.commit && ideagit.hasConflicts",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ideagit.conflict.next",
+          "when": "view == ideagit.commit && ideagit.hasConflicts",
+          "group": "navigation@2"
+        },
         {
           "command": "ideagit.openLog",
           "when": "view == ideagit.repositories",

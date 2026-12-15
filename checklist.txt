@@ -61,6 +61,7 @@
 [x] Open the native Merge Editor from conflicted files
 [~] Merge Editor is opened through an internal VS Code command (_open.mergeEditor)
 [x] Take current/incoming side (stage 2/3) with operation-aware labels
+[x] Next/previous conflict navigation (opens the merge editor, wraps around)
 [x] Commit actions: create tag, reset here (soft/mixed; hard needs typed confirmation), compare with local
 [~] Conflict diff/open uses an empty document for the "ours" side
 [~] Interactive rebase (QuickPick todo editor: pick/edit/reword/squash/fixup/drop; no drag reorder; reword edits the subject and keeps the body)
