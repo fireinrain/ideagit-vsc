@@ -1,10 +1,12 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry } from './repositoryRegistry';
 import { pickRepository } from './repositoryPicker';
 import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { GitCommandError, type PullStrategy } from '../git/gitRepository';
+import { summarizeBatch, type BatchResult } from './batchSummary';
 
 /**
  * Fetch/Push workflow. Never forces, never stashes, and never changes the
@@ -18,8 +20,58 @@ export class RemoteService {
     private readonly logger: Logger,
   ) {}
 
-  async fetch(candidate?: RepositoryId): Promise<void> {
-    const entry = await pickRepository(this.registry, candidate);
+  /** Fetches every registered repository sequentially; failures do not stop the batch. */
+  async fetchAll(): Promise<void> {
+    const repos = this.registry.all();
+    if (repos.length === 0) {
+      void vscode.window.showErrorMessage('No Git repository found.');
+      return;
+    }
+    const controller = new AbortController();
+    const results: BatchResult[] = [];
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: 'Fetching all repositories…',
+        cancellable: true,
+      },
+      async (progress, token) => {
+        token.onCancellationRequested(() => controller.abort());
+        for (const entry of repos) {
+          if (controller.signal.aborted) break;
+          const label = path.basename(entry.identity.rootPath) || entry.identity.rootPath;
+          progress.report({ message: label });
+          const result: BatchResult = { repoId: entry.identity.repoId, label, status: 'skipped' };
+          try {
+            const remotes = await entry.git.remotes();
+            if (remotes.length > 0) {
+              await entry.git.fetch(undefined, controller.signal);
+              result.status = 'ok';
+              await this.refresh.refresh(entry.identity.repoId);
+            }
+          } catch (error) {
+            if (controller.signal.aborted) break;
+            result.status = 'failed';
+            result.error = error instanceof Error ? error.message : String(error);
+          }
+          results.push(result);
+        }
+      },
+    );
+
+    const summary = summarizeBatch(results);
+    if (controller.signal.aborted) {
+      vscode.window.setStatusBarMessage(`Fetch cancelled: ${summary.message}`, 4000);
+      return;
+    }
+    if (summary.failed > 0) {
+      void vscode.window.showWarningMessage(`Fetch finished with failures. ${summary.failures.join(' | ')}`);
+    } else {
+      vscode.window.setStatusBarMessage(`Fetch completed: ${summary.message}`, 4000);
+    }
+  }
+
+  async fetch(candidate?: RepositoryId): Promise<void> {    const entry = await pickRepository(this.registry, candidate);
     if (!entry) return;
     const remotes = await entry.git.remotes();
     if (remotes.length === 0) {

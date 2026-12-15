@@ -120,6 +120,15 @@
         }
       },
       {
+        "command": "ideagit.fetchAll",
+        "title": "Fetch All Repositories",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/fetch.svg",
+          "dark": "resources/icons/fetch_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.push",
         "title": "Push",
         "category": "IdeaGit",
@@ -582,6 +591,11 @@
           "command": "ideagit.skipOperation",
           "when": "view == ideagit.repositories && ideagit.canSkipOperation",
           "group": "navigation@8"
+        },
+        {
+          "command": "ideagit.fetchAll",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@9"
         },
         {
           "command": "ideagit.stash.create",
