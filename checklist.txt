@@ -53,7 +53,7 @@
 [x] Merge / rebase commands from the UI (conflicts keep operation state and link to Continue/Skip/Abort)
 [ ] Force push (with lease) - intentionally not exposed
 [ ] fetch --prune - not exposed
-[~] Multi-root batch operations (fetch all repositories implemented; other batch actions not yet)
+[x] Multi-root batch operations (fetch / pull / push all repositories)
 
 ## Phase 4 - Conflicts / advanced history
 [x] Operation detection (merge/rebase/cherry-pick/revert markers)

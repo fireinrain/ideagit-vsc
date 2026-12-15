@@ -208,6 +208,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       remoteService.fetch(repoId as RepositoryId | undefined),
     ),
     vscode.commands.registerCommand('ideagit.fetchAll', () => remoteService.fetchAll()),
+    vscode.commands.registerCommand('ideagit.pullAll', () => remoteService.pullAll()),
+    vscode.commands.registerCommand('ideagit.pushAll', () => remoteService.pushAll()),
     vscode.commands.registerCommand('ideagit.push', (repoId?: string) =>
       remoteService.push(repoId as RepositoryId | undefined),
     ),

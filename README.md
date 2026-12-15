@@ -129,6 +129,8 @@ run `IdeaGit: Open Git Log`.
 | `IdeaGit: Refresh Repository` | Re-read repository state and reload the Log |
 | `IdeaGit: Fetch` | Fetch one or all remotes |
 | `IdeaGit: Fetch All Repositories` | Fetch every repository in the workspace |
+| `IdeaGit: Pull All Repositories` | Pull every repository that has an upstream |
+| `IdeaGit: Push All Repositories` | Push every repository that has an upstream (never force) |
 | `IdeaGit: Pull` | Pull the current branch with an explicit strategy |
 | `IdeaGit: Push` | Push the current branch (never forced) |
 | `IdeaGit: Continue Operation` | Continue a conflicted merge/rebase/cherry-pick/revert |

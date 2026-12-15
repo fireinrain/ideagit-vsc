@@ -129,6 +129,24 @@
         }
       },
       {
+        "command": "ideagit.pullAll",
+        "title": "Pull All Repositories",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/update.svg",
+          "dark": "resources/icons/update_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.pushAll",
+        "title": "Push All Repositories",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/push.svg",
+          "dark": "resources/icons/push_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.push",
         "title": "Push",
         "category": "IdeaGit",
@@ -596,6 +614,16 @@
           "command": "ideagit.fetchAll",
           "when": "view == ideagit.repositories",
           "group": "navigation@9"
+        },
+        {
+          "command": "ideagit.pullAll",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@10"
+        },
+        {
+          "command": "ideagit.pushAll",
+          "when": "view == ideagit.repositories",
+          "group": "navigation@11"
         },
         {
           "command": "ideagit.stash.create",

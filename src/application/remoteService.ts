@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import type { RepositoryId } from '../domain/repository/repositoryId';
-import type { RepositoryRegistry } from './repositoryRegistry';
+import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
 import { pickRepository } from './repositoryPicker';
 import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { GitCommandError, type PullStrategy } from '../git/gitRepository';
-import { summarizeBatch, type BatchResult } from './batchSummary';
+import { summarizeBatch, type BatchResult, type BatchStatus } from './batchSummary';
+import { parseUpstream } from '../domain/repository/upstreamTarget';
 
 /**
  * Fetch/Push workflow. Never forces, never stashes, and never changes the
@@ -22,6 +23,48 @@ export class RemoteService {
 
   /** Fetches every registered repository sequentially; failures do not stop the batch. */
   async fetchAll(): Promise<void> {
+    await this.runBatch('Fetch', async (entry, signal) => {
+      const remotes = await entry.git.remotes();
+      if (remotes.length === 0) return { status: 'skipped' };
+      await entry.git.fetch(undefined, signal);
+      return { status: 'ok' };
+    });
+  }
+
+  /** Pulls every repository that has an upstream, using the merge strategy. */
+  async pullAll(): Promise<void> {
+    await this.runBatch('Pull', async (entry, signal) => {
+      const status = await entry.git.status();
+      const target = parseUpstream(status.branch.upstream);
+      if (!status.branch.head || status.branch.head === '(detached)' || !target) {
+        return { status: 'skipped' };
+      }
+      await entry.git.pull(target.remote, target.branch, 'merge', signal);
+      return { status: 'ok' };
+    });
+  }
+
+  /** Pushes every repository that has an upstream. Never forces. */
+  async pushAll(): Promise<void> {
+    await this.runBatch('Push', async (entry, signal) => {
+      const status = await entry.git.status();
+      const target = parseUpstream(status.branch.upstream);
+      if (!status.branch.head || status.branch.head === '(detached)' || !target) {
+        return { status: 'skipped' };
+      }
+      await entry.git.push(target.remote, target.branch, {}, signal);
+      return { status: 'ok' };
+    });
+  }
+
+  /**
+   * Runs one action per repository sequentially with a single cancellable
+   * progress notification, then reports an aggregated result.
+   */
+  private async runBatch(
+    kind: 'Fetch' | 'Pull' | 'Push',
+    action: (entry: RegisteredRepository, signal: AbortSignal) => Promise<{ status: BatchStatus }>,
+  ): Promise<void> {
     const repos = this.registry.all();
     if (repos.length === 0) {
       void vscode.window.showErrorMessage('No Git repository found.');
@@ -32,7 +75,7 @@ export class RemoteService {
     await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: 'Fetching all repositories…',
+        title: `${kind} all repositories…`,
         cancellable: true,
       },
       async (progress, token) => {
@@ -43,12 +86,9 @@ export class RemoteService {
           progress.report({ message: label });
           const result: BatchResult = { repoId: entry.identity.repoId, label, status: 'skipped' };
           try {
-            const remotes = await entry.git.remotes();
-            if (remotes.length > 0) {
-              await entry.git.fetch(undefined, controller.signal);
-              result.status = 'ok';
-              await this.refresh.refresh(entry.identity.repoId);
-            }
+            const outcome = await action(entry, controller.signal);
+            result.status = outcome.status;
+            if (outcome.status === 'ok') await this.refresh.refresh(entry.identity.repoId);
           } catch (error) {
             if (controller.signal.aborted) break;
             result.status = 'failed';
@@ -61,13 +101,13 @@ export class RemoteService {
 
     const summary = summarizeBatch(results);
     if (controller.signal.aborted) {
-      vscode.window.setStatusBarMessage(`Fetch cancelled: ${summary.message}`, 4000);
+      vscode.window.setStatusBarMessage(`${kind} cancelled: ${summary.message}`, 4000);
       return;
     }
     if (summary.failed > 0) {
-      void vscode.window.showWarningMessage(`Fetch finished with failures. ${summary.failures.join(' | ')}`);
+      void vscode.window.showWarningMessage(`${kind} finished with failures. ${summary.failures.join(' | ')}`);
     } else {
-      vscode.window.setStatusBarMessage(`Fetch completed: ${summary.message}`, 4000);
+      vscode.window.setStatusBarMessage(`${kind} completed: ${summary.message}`, 4000);
     }
   }
 
@@ -127,14 +167,10 @@ export class RemoteService {
     let remoteBranch: string;
     let setUpstream = false;
     const upstream = status.branch.upstream;
-    if (upstream) {
-      const slash = upstream.indexOf('/');
-      if (slash <= 0) {
-        void vscode.window.showErrorMessage(`Unexpected upstream name: ${upstream}`);
-        return;
-      }
-      remote = upstream.slice(0, slash);
-      remoteBranch = upstream.slice(slash + 1);
+    const target = parseUpstream(upstream);
+    if (target) {
+      remote = target.remote;
+      remoteBranch = target.branch;
     } else {
       const remotes = await entry.git.remotes();
       if (remotes.length === 0) {
@@ -194,19 +230,15 @@ export class RemoteService {
       return;
     }
     const upstream = status.branch.upstream;
-    if (!upstream) {
+    const target = parseUpstream(upstream);
+    if (!target) {
       void vscode.window.showErrorMessage(
         'No upstream configured for this branch. Set an upstream (for example by pushing once) before pulling.',
       );
       return;
     }
-    const slash = upstream.indexOf('/');
-    if (slash <= 0) {
-      void vscode.window.showErrorMessage(`Unexpected upstream name: ${upstream}`);
-      return;
-    }
-    const remote = upstream.slice(0, slash);
-    const remoteBranch = upstream.slice(slash + 1);
+    const remote = target.remote;
+    const remoteBranch = target.branch;
 
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
