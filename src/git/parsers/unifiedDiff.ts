@@ -52,6 +52,78 @@ export function buildPatchWithHunks(file: FileDiff, indices: readonly number[]):
   return `${parts.join('\n').replace(/\n+$/, '')}\n`;
 }
 
+export interface HunkHeader {
+  oldStart: number;
+  oldCount: number;
+  newStart: number;
+  newCount: number;
+}
+
+export function parseHunkHeader(header: string): HunkHeader | undefined {
+  const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(header);
+  if (!match) return undefined;
+  return {
+    oldStart: Number(match[1]),
+    oldCount: match[2] === undefined ? 1 : Number(match[2]),
+    newStart: Number(match[3]),
+    newCount: match[4] === undefined ? 1 : Number(match[4]),
+  };
+}
+
+/**
+ * Rebuilds a hunk containing only the selected body lines (indices into
+ * `hunk.lines`). Unselected deletions become context lines and unselected
+ * additions are dropped, which is what `git add -e` does. Counts are
+ * recomputed; starts are kept because the patch is applied as a single hunk
+ * against the same pre-image.
+ */
+export function rebuildHunkWithLines(
+  hunk: DiffHunk,
+  selected: ReadonlySet<number>,
+): { header: string; lines: string[] } | undefined {
+  const parsed = parseHunkHeader(hunk.header);
+  if (!parsed) return undefined;
+
+  const lines: string[] = [];
+  let oldCount = 0;
+  let newCount = 0;
+  for (let index = 0; index < hunk.lines.length; index++) {
+    const line = hunk.lines[index] as string;
+    const prefix = line.charAt(0);
+    if (prefix === '\\') {
+      lines.push(line);
+      continue;
+    }
+    if (prefix === ' ') {
+      lines.push(line);
+      oldCount++;
+      newCount++;
+      continue;
+    }
+    if (prefix === '-') {
+      if (selected.has(index)) {
+        lines.push(line);
+        oldCount++;
+      } else {
+        lines.push(` ${line.slice(1)}`);
+        oldCount++;
+        newCount++;
+      }
+      continue;
+    }
+    if (prefix === '+') {
+      if (selected.has(index)) {
+        lines.push(line);
+        newCount++;
+      }
+    }
+  }
+
+  // Nothing actually changed (all selected lines were context or kept deletions).
+  if (oldCount === newCount) return undefined;
+  return { header: `@@ -${parsed.oldStart},${oldCount} +${parsed.newStart},${newCount} @@`, lines };
+}
+
 export interface NamedFilePatch {
   path: string;
   patch: string;

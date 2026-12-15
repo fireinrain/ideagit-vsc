@@ -36,7 +36,7 @@
 [x] File-level Stage / Unstage with status preflight
 [x] Commit message and index-only Commit (failure keeps message and index)
 [x] Discard file changes (worktree/staged/untracked with confirmation; conflicts excluded)
-[~] Hunk-level staging in the Commit view (line-level selection not supported)
+[x] Hunk and line-level staging in the Commit view (select lines in the diff preview)
 [x] Amend (explicit history-rewrite warning; message pre-filled from HEAD)
 [x] Sign-off (git commit --signoff)
 [x] Sign toggle (-S, respects Git signing config) + author override

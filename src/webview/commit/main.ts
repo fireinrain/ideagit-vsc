@@ -551,61 +551,114 @@ function renderDiff(payload: Extract<CommitHostToWebview, { type: 'diff.preview'
   header.className = 'diff-header-lines';
   diffPreview.append(header);
 
-  let hunkBody: HTMLElement | undefined;
   let hunkIndex = -1;
+  let currentHunk: HunkView | undefined;
   for (const line of payload.patch.split('\n')) {
     if (line.startsWith('@@')) {
       hunkIndex += 1;
-      const block = document.createElement('div');
-      block.className = 'hunk';
-
-      const title = document.createElement('div');
-      title.className = 'hunk-header';
-      const label = document.createElement('span');
-      label.className = 'hunk-title';
-      label.textContent = line;
-      title.append(label);
-
-      if (canApplyHunks) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'hunk-action';
-        button.textContent = payload.group === 'staged' ? 'Unstage hunk' : 'Stage hunk';
-        button.title =
-          payload.group === 'staged'
-            ? 'Remove this hunk from the index'
-            : 'Add this hunk to the index';
-        button.addEventListener('click', () => {
-          vscode.postMessage({
-            v: PROTOCOL_VERSION,
-            requestId: nextId(),
-            type: 'hunk.apply',
-            repoId: state.selectedRepoId,
-            payload: { path: payload.path, group: payload.group, hunkIndex },
-          });
-        });
-        title.append(button);
-      }
-
-      block.append(title);
-      hunkBody = document.createElement('div');
-      hunkBody.className = 'hunk-body';
-      block.append(hunkBody);
-      diffPreview.append(block);
+      currentHunk = createHunkView(hunkIndex, line, payload.path, payload.group, canApplyHunks);
+      diffPreview.append(currentHunk.block);
       continue;
     }
-
-    if (!hunkBody) {
+    if (!currentHunk) {
       header.textContent += `${line}\n`;
       continue;
     }
-    const lineElement = document.createElement('span');
-    lineElement.className = line.startsWith('+') ? 'line-add' : line.startsWith('-') ? 'line-del' : 'line-ctx';
-    lineElement.textContent = `${line}\n`;
-    hunkBody.append(lineElement);
+    currentHunk.append(line);
   }
 
   if (payload.truncated) appendPlain('… diff truncated …');
+}
+
+interface HunkView {
+  block: HTMLElement;
+  append(line: string): void;
+}
+
+/**
+ * One hunk with its own line selection state. Each invocation keeps its own
+ * closure, so selections in different hunks never interfere.
+ */
+function createHunkView(
+  hunkIndex: number,
+  headerLine: string,
+  path: string,
+  group: ChangeGroupId,
+  canApply: boolean,
+): HunkView {
+  const selection = new Set<number>();
+  let bodyIndex = -1;
+  const verb = group === 'staged' ? 'Unstage' : 'Stage';
+
+  const block = document.createElement('div');
+  block.className = 'hunk';
+
+  const title = document.createElement('div');
+  title.className = 'hunk-header';
+  const label = document.createElement('span');
+  label.className = 'hunk-title';
+  label.textContent = headerLine;
+  title.append(label);
+
+  let button: HTMLButtonElement | undefined;
+  const updateButton = (): void => {
+    if (!button) return;
+    button.textContent =
+      selection.size > 0
+        ? `${verb} ${selection.size} line${selection.size === 1 ? '' : 's'}`
+        : `${verb} hunk`;
+  };
+
+  if (canApply) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hunk-action';
+    updateButton();
+    button.title =
+      group === 'staged'
+        ? 'Remove the selected lines (or the whole hunk) from the index'
+        : 'Add the selected lines (or the whole hunk) to the index';
+    button.addEventListener('click', () => {
+      const common = { v: PROTOCOL_VERSION, requestId: nextId(), repoId: state.selectedRepoId };
+      if (selection.size > 0) {
+        vscode.postMessage({
+          ...common,
+          type: 'hunk.applyLines',
+          payload: { path, group, hunkIndex, lines: [...selection] },
+        });
+      } else {
+        vscode.postMessage({ ...common, type: 'hunk.apply', payload: { path, group, hunkIndex } });
+      }
+    });
+    title.append(button);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'hunk-body';
+  block.append(title, body);
+
+  return {
+    block,
+    append(line: string): void {
+      bodyIndex += 1;
+      const lineElement = document.createElement('span');
+      lineElement.className =
+        line.startsWith('+') ? 'line-add' : line.startsWith('-') ? 'line-del' : 'line-ctx';
+      lineElement.textContent = `${line}\n`;
+      if (canApply && (line.startsWith('+') || line.startsWith('-'))) {
+        const index = bodyIndex;
+        lineElement.classList.add('line-selectable');
+        lineElement.title = 'Click to select this line for staging';
+        lineElement.addEventListener('click', () => {
+          if (selection.has(index)) selection.delete(index);
+          else selection.add(index);
+          lineElement.classList.toggle('line-selected', selection.has(index));
+          updateButton();
+        });
+      }
+      body.append(lineElement);
+    },
+  };
 }
 
 function appendPlain(text: string): void {

@@ -4,9 +4,9 @@ import { groupChanges, type ChangeGroupId, type ChangeGroups, type GroupedChange
 import { headLabel } from '../domain/repository/headState';
 import { operationLabel } from '../domain/operation/operationState';
 import { isPathInside } from '../common/pathSafety';
-import type { RepositoryRegistry } from './repositoryRegistry';
+import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
 import { mapHead } from './refreshCoordinator';
-import { buildPatchWithHunks, splitUnifiedDiff } from '../git/parsers/unifiedDiff';
+import { buildPatchWithHunks, rebuildHunkWithLines, splitUnifiedDiff, type FileDiff } from '../git/parsers/unifiedDiff';
 import type { RevisionSource } from '../git/gitRepository';
 
 export interface ChangesSnapshot {
@@ -185,21 +185,7 @@ export class ChangesService {
   ): Promise<boolean> {
     const entry = this.registry.get(repoId);
     if (!entry) return false;
-    if (group !== 'staged' && group !== 'unstaged') {
-      throw new Error('Hunk staging is only available for tracked staged or unstaged files.');
-    }
-    const snapshot = await this.getChanges(repoId);
-    if (!snapshot) return false;
-    const item = findItem(snapshot.groups, filePath, group);
-    if (!item) throw new Error('File is not part of the selected change group.');
-
-    const patch =
-      group === 'staged'
-        ? await entry.git.diffIndexToHead(diffPaths(item))
-        : await entry.git.diffWorkingTree(diffPaths(item));
-    const files = splitUnifiedDiff(patch);
-    if (files.length !== 1) throw new Error('Expected a single-file diff for hunk staging.');
-    const file = files[0] as import('../git/parsers/unifiedDiff').FileDiff;
+    const { file } = await this.loadSingleFileDiff(entry, filePath, group);
     if (!file.hunks.some((hunk) => hunk.index === hunkIndex)) {
       throw new Error('Hunk no longer exists. Refresh and try again.');
     }
@@ -207,6 +193,47 @@ export class ChangesService {
     if (!selected) throw new Error('Could not rebuild the selected hunk.');
     await entry.git.applyToIndex(selected, group === 'staged');
     return true;
+  }
+
+  /** Stages or unstages individual lines of one hunk. */
+  async applyHunkLines(
+    repoId: RepositoryId,
+    filePath: string,
+    group: ChangeGroupId,
+    hunkIndex: number,
+    lineIndices: readonly number[],
+  ): Promise<boolean> {
+    const entry = this.registry.get(repoId);
+    if (!entry) return false;
+    const { file } = await this.loadSingleFileDiff(entry, filePath, group);
+    const hunk = file.hunks.find((candidate) => candidate.index === hunkIndex);
+    if (!hunk) throw new Error('Hunk no longer exists. Refresh and try again.');
+    const rebuilt = rebuildHunkWithLines(hunk, new Set(lineIndices));
+    if (!rebuilt) throw new Error('The selected lines do not contain a change.');
+    const patch = `${[...file.headerLines, rebuilt.header, ...rebuilt.lines].join('\n').replace(/\n+$/, '')}\n`;
+    await entry.git.applyToIndex(patch, group === 'staged');
+    return true;
+  }
+
+  private async loadSingleFileDiff(
+    entry: RegisteredRepository,
+    filePath: string,
+    group: ChangeGroupId,
+  ): Promise<{ file: FileDiff; item: GroupedChange }> {
+    if (group !== 'staged' && group !== 'unstaged') {
+      throw new Error('Hunk staging is only available for tracked staged or unstaged files.');
+    }
+    const snapshot = await this.getChanges(entry.identity.repoId);
+    if (!snapshot) throw new Error('Unknown repository.');
+    const item = findItem(snapshot.groups, filePath, group);
+    if (!item) throw new Error('File is not part of the selected change group.');
+    const patch =
+      group === 'staged'
+        ? await entry.git.diffIndexToHead(diffPaths(item))
+        : await entry.git.diffWorkingTree(diffPaths(item));
+    const files = splitUnifiedDiff(patch);
+    if (files.length !== 1) throw new Error('Expected a single-file diff for hunk staging.');
+    return { file: files[0] as FileDiff, item };
   }
 
   /**

@@ -36,7 +36,7 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
     windowed (virtualized) rendering;
   - collapsible groups, rename display, per-file diff preview;
   - stage / unstage a single file with a status preflight, and stage/unstage
-    individual hunks from the diff preview;
+    individual hunks or selected lines from the diff preview;
   - discard a file's changes (worktree, staged, or untracked deletion) after a
     clear confirmation; conflicts are never discarded;
   - commit message + Commit (index only; hook/signing failures keep the message

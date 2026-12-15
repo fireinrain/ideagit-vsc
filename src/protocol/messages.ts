@@ -266,6 +266,7 @@ export type CommitWebviewToHost =
   | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
   | Envelope<'file.takeSide', { path: string; group: ChangeGroupId; side: 'ours' | 'theirs' | 'ask' }>
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
+  | Envelope<'hunk.applyLines', { path: string; group: ChangeGroupId; hunkIndex: number; lines: number[] }>
   | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; sign?: boolean; author?: string; push?: boolean; changelistId?: string }>
   | Envelope<'amend.prepare', Record<string, never>>
   | Envelope<'commit.history', Record<string, never>>
@@ -378,6 +379,22 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
         return undefined;
       }
       return { ...base, type, payload: { path, group, hunkIndex } };
+    }
+    case 'hunk.applyLines': {
+      const path = readPath(payload['path']);
+      const group = payload['group'];
+      const hunkIndex = payload['hunkIndex'];
+      const lines = payload['lines'];
+      if (!path || !isChangeGroupId(group)) return undefined;
+      if (typeof hunkIndex !== 'number' || !Number.isInteger(hunkIndex) || hunkIndex < 0 || hunkIndex > 100_000) {
+        return undefined;
+      }
+      if (!Array.isArray(lines) || lines.length === 0 || lines.length > 10_000) return undefined;
+      if (!lines.every((line) => typeof line === 'number' && Number.isInteger(line) && line >= 0 && line <= 100_000)) {
+        return undefined;
+      }
+      const unique = [...new Set(lines as number[])].sort((a, b) => a - b);
+      return { ...base, type, payload: { path, group, hunkIndex, lines: unique } };
     }
     case 'amend.prepare':
       return { ...base, type, payload: {} };

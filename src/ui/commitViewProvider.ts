@@ -166,6 +166,14 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         case 'hunk.apply':
           await this.applyHunk(message.payload.path, message.payload.group, message.payload.hunkIndex);
           break;
+        case 'hunk.applyLines':
+          await this.applyHunkLines(
+            message.payload.path,
+            message.payload.group,
+            message.payload.hunkIndex,
+            message.payload.lines,
+          );
+          break;
         case 'file.merge':
           await this.openMergeEditor(message.payload.path, message.payload.group);
           break;
@@ -567,6 +575,27 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     try {
       const resolved = await this.deps.changes.takeConflictSide(repoId, filePath, side);
       if (!resolved) return;
+      await this.deps.refresh.refresh(repoId);
+      await this.sendChanges();
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.setBusy(false);
+    }
+  }
+
+  private async applyHunkLines(
+    filePath: string,
+    group: ChangeGroupId,
+    hunkIndex: number,
+    lines: number[],
+  ): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    this.setBusy(true, group === 'staged' ? 'Unstaging lines…' : 'Staging lines…');
+    try {
+      const changed = await this.deps.changes.applyHunkLines(repoId, filePath, group, hunkIndex, lines);
+      if (!changed) return;
       await this.deps.refresh.refresh(repoId);
       await this.sendChanges();
     } catch (error) {

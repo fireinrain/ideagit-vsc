@@ -13,7 +13,7 @@ import { parseLog, LOG_FORMAT } from '../../src/git/parsers/log';
 import { parseForEachRef, FOR_EACH_REF_FORMAT } from '../../src/git/parsers/forEachRef';
 import { classifyGitFailure } from '../../src/git/gitError';
 import { EMPTY_TREE_HASH } from '../../src/domain/commit/emptyTree';
-import { buildPatchWithHunks, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
+import { buildPatchWithHunks, rebuildHunkWithLines, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
 import { formatCommandRecord } from '../../src/git/diagnostics';
 
 const fixtures: GitFixture[] = [];
@@ -1071,6 +1071,34 @@ describe('GitRepository (CLI port)', () => {
     const git = await cliRepository(repo);
     await git.commit('authored', { author: 'Other Person <other@example.com>' });
     expect(repo.git('log', '-1', '--format=%an <%ae>')).toBe('Other Person <other@example.com>');
+  });
+  it('stages a single line inside a hunk', async () => {
+    const repo = fixture();
+    const lines = Array.from({ length: 10 }, (_, index) => `line ${index + 1}`);
+    repo.write('file.txt', lines.join('\n') + '\n');
+    repo.commit('base');
+    lines[1] = 'line 2 changed';
+    lines[3] = 'line 4 changed';
+    repo.write('file.txt', lines.join('\n') + '\n');
+
+    const git = await cliRepository(repo);
+    const patch = await git.diffWorkingTree(['file.txt']);
+    const file = splitUnifiedDiff(patch)[0]!;
+    expect(file.hunks).toHaveLength(1);
+    const hunk = file.hunks[0]!;
+    const selected = hunk.lines.findIndex((line) => line === '+line 2 changed');
+    expect(selected).toBeGreaterThanOrEqual(0);
+
+    const rebuilt = rebuildHunkWithLines(hunk, new Set([selected]))!;
+    const single = [...file.headerLines, rebuilt.header, ...rebuilt.lines].join('\n') + '\n';
+    await git.applyToIndex(single);
+
+    const staged = await git.diffIndexToHead(['file.txt']);
+    expect(staged).toContain('+line 2 changed');
+    expect(staged).not.toContain('+line 4 changed');
+    const remaining = await git.diffWorkingTree(['file.txt']);
+    expect(remaining).toContain('+line 4 changed');
+    expect(remaining).not.toContain('+line 2 changed');
   });
 });
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildPatchWithHunks, splitPatchByFile, splitUnifiedDiff } from '../../src/git/parsers/unifiedDiff';
+import {
+  buildPatchWithHunks,
+  parseHunkHeader,
+  rebuildHunkWithLines,
+  splitPatchByFile,
+  splitUnifiedDiff,
+} from '../../src/git/parsers/unifiedDiff';
 
 const PATCH = [
   'diff --git a/a.txt b/a.txt',
@@ -53,8 +59,7 @@ describe('unifiedDiff', () => {
     expect(files[1]?.hunks).toHaveLength(1);
   });
 
-  it('splits a multi-file patch into applicable per-file patches', () => {
-    const multi = [
+  it('splits a multi-file patch into applicable per-file patches', () => {    const multi = [
       'diff --git a/keep.ts b/keep.ts',
       '--- a/keep.ts',
       '+++ b/keep.ts',
@@ -86,5 +91,49 @@ describe('unifiedDiff', () => {
     expect(parts[0]?.patch).not.toContain('added.ts');
     expect(parts[2]?.patch).toContain('+hello');
     expect(parts[3]?.patch).toContain('-gone');
+  });
+
+  describe('line selection', () => {
+    const file = splitUnifiedDiff(
+      [
+        'diff --git a/a.txt b/a.txt',
+        '--- a/a.txt',
+        '+++ b/a.txt',
+        '@@ -1,4 +1,5 @@',
+        ' keep',
+        '-old line',
+        '+new line one',
+        '+new line two',
+        ' tail',
+        '',
+      ].join('\n'),
+    )[0]!;
+    const hunk = file.hunks[0]!;
+
+    it('parses hunk headers', () => {
+      expect(parseHunkHeader('@@ -10 +20,2 @@ trailing')).toEqual({
+        oldStart: 10,
+        oldCount: 1,
+        newStart: 20,
+        newCount: 2,
+      });
+      expect(parseHunkHeader('not a header')).toBeUndefined();
+    });
+
+    it('keeps only selected additions/deletions and fixes the counts', () => {
+      // indices: 0 context, 1 deletion, 2 addition, 3 addition, 4 context
+      const onlyFirstAddition = rebuildHunkWithLines(hunk, new Set([2]));
+      expect(onlyFirstAddition?.header).toBe('@@ -1,3 +1,4 @@');
+      expect(onlyFirstAddition?.lines).toEqual([' keep', ' old line', '+new line one', ' tail']);
+
+      const deletionOnly = rebuildHunkWithLines(hunk, new Set([1]));
+      expect(deletionOnly?.header).toBe('@@ -1,3 +1,2 @@');
+      expect(deletionOnly?.lines).toEqual([' keep', '-old line', ' tail']);
+    });
+
+    it('returns undefined when nothing changes', () => {
+      expect(rebuildHunkWithLines(hunk, new Set())).toBeUndefined();
+      expect(rebuildHunkWithLines(hunk, new Set([0, 4]))).toBeUndefined();
+    });
   });
 });
