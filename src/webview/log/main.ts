@@ -1,5 +1,5 @@
 import './styles.css';
-import type { BranchItem, CommitListEntry, HostToWebview } from '../../protocol/messages';
+import type { BranchItem, CommitListEntry, HostToWebview, LogStrings } from '../../protocol/messages';
 import type { DagRow } from '../../domain/commit/dagLayout';
 import type { LogFilter } from '../../domain/commit/logFilter';
 import { EMPTY_TREE_HASH } from '../../domain/commit/emptyTree';
@@ -10,6 +10,9 @@ import { measureHeight } from '../shared/layout';
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
 const vscode = acquireVsCodeApi();
+
+// Provided by the host on init; rendering only happens after that.
+let strings: LogStrings;
 
 const LANE_WIDTH = 12;
 // The real row height is measured from CSS after the DOM exists; this default
@@ -101,7 +104,7 @@ function updateVirtualList(force = false): void {
   if (total === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = 'No commits match the current filter.';
+    empty.textContent = strings.noCommits;
     commitRows.append(empty);
     return;
   }
@@ -221,6 +224,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   const message = event.data;
   switch (message.type) {
     case 'init':
+      strings = message.payload.strings;
       renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.branches);
       initLayout(message.payload.layout);
       break;
@@ -374,16 +378,18 @@ interface MenuItem {
     | 'openRemoteCommit';
 }
 
-const MENU_ITEMS: MenuItem[] = [
-  { label: 'Copy Commit Hash', action: 'copyHash' },
-  { label: 'Checkout Revision', action: 'checkout' },
-  { label: 'New Branch from Commit…', action: 'createBranch' },
-  { label: 'Create Tag…', action: 'createTag' },
-  { label: 'Interactive Rebase from Here…', action: 'interactiveRebase' },
-  { label: 'Reset Current Branch Here…', action: 'resetHere' },
-  { label: 'Compare with Local', action: 'compareWithLocal' },
-  { label: 'Open Commit on Remote', action: 'openRemoteCommit' },
-];
+function menuItems(): MenuItem[] {
+  return [
+    { label: strings.menuCopyHash, action: 'copyHash' },
+    { label: strings.menuCheckout, action: 'checkout' },
+    { label: strings.menuNewBranch, action: 'createBranch' },
+    { label: strings.menuCreateTag, action: 'createTag' },
+    { label: strings.menuInteractiveRebase, action: 'interactiveRebase' },
+    { label: strings.menuResetHere, action: 'resetHere' },
+    { label: strings.menuCompareWithLocal, action: 'compareWithLocal' },
+    { label: strings.menuOpenOnRemote, action: 'openRemoteCommit' },
+  ];
+}
 
 interface MenuEntry {
   label: string;
@@ -425,7 +431,7 @@ commitMenu.addEventListener('keydown', (event) => {
 
 function openCommitMenu(hash: string, x: number, y: number): void {
   openMenu(
-    MENU_ITEMS.map((item) => ({
+    menuItems().map((item) => ({
       label: item.label,
       run: () => {
         vscode.postMessage({
@@ -537,7 +543,7 @@ function renderInit(
   filterBranch.replaceChildren();
   const all = document.createElement('option');
   all.value = '';
-  all.textContent = 'All branches';
+  all.textContent = strings.allBranches;
   filterBranch.append(all);
   for (const branch of branches) {
     if (branch.kind === 'head') continue;
@@ -553,9 +559,9 @@ function renderInit(
 function renderBranches(): void {
   branchesList.replaceChildren();
   const groups: { label: string; kind: BranchItem['kind'] }[] = [
-    { label: 'Local', kind: 'branch' },
-    { label: 'Remote', kind: 'remote' },
-    { label: 'Tags', kind: 'tag' },
+    { label: strings.groupLocal, kind: 'branch' },
+    { label: strings.groupRemote, kind: 'remote' },
+    { label: strings.groupTags, kind: 'tag' },
   ];
   for (const group of groups) {
     const items = state.branches.filter((branch) => branch.kind === group.kind);
@@ -703,13 +709,13 @@ function renderDetails(payload: Extract<HostToWebview, { type: 'commit.details' 
     parentSwitch.hidden = false;
     const label = document.createElement('span');
     label.className = 'parent-label';
-    label.append(icon('merge'), document.createTextNode('Diff against:'));
+    label.append(icon('merge'), document.createTextNode(strings.parentDiffAgainst));
     parentSwitch.append(label);
     payload.parents.forEach((parent, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'parent-button';
-      button.textContent = index === 0 ? `parent 1 (${parent.slice(0, 8)})` : `parent ${index + 1} (${parent.slice(0, 8)})`;
+      button.textContent = `${strings.parent} ${index + 1} (${parent.slice(0, 8)})`;
       if (parent === payload.parentHash) button.classList.add('active');
       button.addEventListener('click', () => {
         for (const other of parentSwitch.querySelectorAll('.parent-button')) other.classList.remove('active');
@@ -779,11 +785,11 @@ function renderDiff(payload: Extract<HostToWebview, { type: 'diff.preview' }>['p
   renderFiles();
   diffTitle.textContent = payload.path;
   if (payload.binary) {
-    diffPreview.textContent = 'Binary file: text preview is not available.';
+    diffPreview.textContent = strings.binaryDiffUnavailable;
   } else if (!payload.patch) {
-    diffPreview.textContent = 'No textual changes for this file.';
+    diffPreview.textContent = strings.noTextualChanges;
   } else {
-    diffPreview.textContent = payload.patch + (payload.truncated ? '\n\n… diff truncated …' : '');
+    diffPreview.textContent = payload.patch + (payload.truncated ? `\n\n${strings.diffTruncated}` : '');
   }
   openDiffButton.disabled = false;
 }

@@ -86,7 +86,7 @@
 [x] Layout persistence: Log view splitters (details width, diff height) and Commit view (changes height)
 [x] Shared webview base stylesheet (controls, buttons, chips, status, file rows)
 [x] Diagnostics command and sanitized log export
-[~] Localization and accessibility audit (accessibility pass done; package contributions localized en/zh-cn; runtime + webview strings not localized yet)
+[~] Localization and accessibility audit (accessibility pass done; package contributions and the Log webview localized en/zh-cn; Commit webview + host notifications not localized yet)
 [~] Hosting links (repository/commit pages from the remote URL; no PR/MR or account integration)
 
 ## Testing

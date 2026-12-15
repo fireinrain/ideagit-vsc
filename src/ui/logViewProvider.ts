@@ -1,6 +1,5 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { randomBytes } from 'node:crypto';
 import {
   PROTOCOL_VERSION,
   parseWebviewMessage,
@@ -23,6 +22,7 @@ import type { CommitSummary } from '../domain/commit/commit';
 import type { RepositorySnapshot } from '../domain/repository/repositorySnapshot';
 import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
+import { logStrings, renderLogHtml } from './logHtml';
 import type { LayoutStore } from '../persistence/layoutStore';
 
 export interface LogViewDeps {
@@ -74,7 +74,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         vscode.Uri.joinPath(this.extensionUri, 'resources'),
       ],
     };
-    view.webview.html = renderHtml(view.webview, this.extensionUri);
+    view.webview.html = renderLogHtml(view.webview, this.extensionUri);
     view.webview.onDidReceiveMessage((raw: unknown) => void this.onMessage(raw), undefined, this.disposables);
     view.onDidDispose(
       () => {
@@ -215,7 +215,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       };
     });
     const branches = collectBranches(selectedId ? this.deps.refresh.getSnapshot(selectedId) : undefined);
-    const payload: HostPayload<'init'> = { repos, branches };
+    const payload: HostPayload<'init'> = { repos, branches, strings: logStrings() };
     if (this.selectedRepoId) payload.selectedRepoId = this.selectedRepoId;
     const layout = this.deps.layout.get('log');
     if (layout) payload.layout = layout;
@@ -493,97 +493,4 @@ function toListEntry(commit: CommitSummary): Omit<CommitListEntry, 'dag'> {
     refs: commit.refs.map((ref) => ({ name: ref.name, kind: ref.kind })),
     parents: commit.parents,
   };
-}
-
-function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
-  const nonce = randomBytes(16).toString('base64');
-  const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'log.css'));
-  const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'log.js'));
-  const iconBaseUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'resources', 'icons'));
-  const csp = [
-    "default-src 'none'",
-    `img-src ${webview.cspSource} data:`,
-    `style-src ${webview.cspSource}`,
-    `font-src ${webview.cspSource}`,
-    `script-src 'nonce-${nonce}'`,
-  ].join('; ');
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="${csp}">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${styleUri}">
-  <title>Git Log</title>
-</head>
-<body data-icon-base="${iconBaseUri}">
-  <div class="app" id="app">
-    <header class="toolbar">
-      <select id="repo-select" aria-label="Repository"></select>
-      <span id="head-label" class="branch-chip"></span>
-      <span id="operation-label" class="operation-chip" hidden></span>
-      <span class="spacer"></span>
-      <button id="refresh" class="icon-button" data-icon-name="refresh" title="Refresh" aria-label="Refresh"></button>
-    </header>
-    <div class="filters">
-      <input id="filter-text" type="search" placeholder="Search commits by message…" aria-label="Search commits by message">
-      <input id="filter-author" type="search" placeholder="Author…" aria-label="Filter commits by author">
-      <select id="filter-branch" aria-label="Branch filter"><option value="">All branches</option></select>
-      <button id="filter-clear" class="secondary" type="button">Clear</button>
-    </div>
-    <div class="filters filters-secondary">
-      <input id="filter-path" type="search" placeholder="Path…" aria-label="Filter by path">
-      <input id="filter-range" type="search" placeholder="Range (from..to)…" aria-label="Commit range">
-      <input id="filter-since" type="date" aria-label="Since date">
-      <input id="filter-until" type="date" aria-label="Until date">
-      <select id="filter-order" aria-label="Commit order"><option value="date">Date order</option><option value="topo">Topological</option></select>
-      <label class="check"><input id="filter-regex" type="checkbox"> Regex</label>
-      <label class="check"><input id="filter-hide-merges" type="checkbox"> Hide merges</label>
-      <label class="check"><input id="filter-first-parent" type="checkbox"> First parent</label>
-    </div>
-    <div id="filter-chips" class="filter-chips" aria-label="Active filters"></div>
-    <main class="body">
-      <aside class="branches-pane" aria-label="Branches">
-        <div class="pane-title"><span data-icon-name="branch">Branches</span></div>
-        <div id="branches" class="branches"></div>
-      </aside>
-      <section class="commits-pane" aria-label="Commits">
-        <div class="commit-header" aria-hidden="true">
-          <span class="col-graph"></span>
-          <span class="col-subject">Subject</span>
-          <span class="col-author">Author</span>
-          <span class="col-date">Date</span>
-        </div>
-        <div id="commit-list" class="commit-list" role="listbox" aria-label="Commit list"></div>
-        <div id="list-footer" class="list-footer" hidden>Loading more…</div>
-      </section>
-      <div id="splitter-vertical" class="splitter splitter-vertical" role="separator" aria-orientation="vertical" aria-label="Resize details pane" tabindex="0"></div>
-      <section class="right-pane">
-        <div class="files-pane">
-          <div class="pane-title"><span data-icon-name="changes">Changed Files</span></div>
-          <ul id="files" class="files"></ul>
-        </div>
-        <div class="details-pane">
-          <div class="pane-title"><span data-icon-name="commit">Commit Details</span></div>
-          <div id="details-message" class="commit-message">Select a commit</div>
-          <div id="details-meta" class="commit-meta"></div>
-          <div id="parent-switch" class="parent-switch" hidden></div>
-        </div>
-      </section>
-    </main>
-    <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize diff pane" tabindex="0"></div>
-    <section class="diff-pane" aria-label="Diff preview">
-      <div class="pane-title">
-        <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>
-        <button id="open-diff" class="secondary" type="button" disabled>Open Diff</button>
-      </div>
-      <pre id="diff-preview" class="diff-preview"></pre>
-    </section>
-    <footer id="status" class="status" aria-live="polite"></footer>
-    <div id="commit-menu" class="context-menu" role="menu" hidden></div>
-  </div>
-  <script nonce="${nonce}" src="${scriptUri}"></script>
-</body>
-</html>`;
 }

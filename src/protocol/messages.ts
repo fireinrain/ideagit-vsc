@@ -24,6 +24,28 @@ export interface BranchItem {
   current: boolean;
 }
 
+/** UI strings for the Log webview, translated by the extension host. */
+export interface LogStrings {
+  allBranches: string;
+  groupLocal: string;
+  groupRemote: string;
+  groupTags: string;
+  noCommits: string;
+  menuCopyHash: string;
+  menuCheckout: string;
+  menuNewBranch: string;
+  menuCreateTag: string;
+  menuInteractiveRebase: string;
+  menuResetHere: string;
+  menuCompareWithLocal: string;
+  menuOpenOnRemote: string;
+  parentDiffAgainst: string;
+  parent: string;
+  binaryDiffUnavailable: string;
+  noTextualChanges: string;
+  diffTruncated: string;
+}
+
 export interface CommitListEntry {
   hash: string;
   shortHash: string;
@@ -80,7 +102,7 @@ export type WebviewToHost =
 // ---------------------------------------------------------------------------
 
 export type HostToWebview =
-  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; branches: BranchItem[]; layout?: Record<string, number> }>
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; branches: BranchItem[]; layout?: Record<string, number>; strings: LogStrings }>
   | Envelope<'log.page', {
       commits: CommitListEntry[];
       offset: number;
