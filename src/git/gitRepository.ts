@@ -15,6 +15,7 @@ import {
 import { parseBlame, type BlameLine } from './parsers/blame';
 import { classifyGitFailure, type GitFailure } from './gitError';
 import { buildLogArgs } from './logOptions';
+import { buildCommitArgs } from './commitArgs';
 import type { LogFilter } from '../domain/commit/logFilter';
 import type { OperationState } from '../domain/operation/operationState';
 import type { FileChangeEntry } from '../domain/commit/commit';
@@ -440,12 +441,12 @@ export class GitRepository {
    * Commits exactly what is in the index. Hooks, signing and user config are
    * left to Git; a failure never touches the index.
    */
-  async commit(message: string, options: { amend?: boolean; signoff?: boolean } = {}): Promise<void> {
+  async commit(
+    message: string,
+    options: { amend?: boolean; signoff?: boolean; sign?: boolean; author?: string } = {},
+  ): Promise<void> {
     await this.runner.runMutation(this.identity.commonGitDir, async () => {
-      const args = ['commit', '-m', message];
-      if (options.amend) args.push('--amend');
-      if (options.signoff) args.push('--signoff');
-      await this.exec(args);
+      await this.exec(buildCommitArgs(message, options));
     });
   }
 

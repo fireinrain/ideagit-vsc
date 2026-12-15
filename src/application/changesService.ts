@@ -261,7 +261,7 @@ export class ChangesService {
   async commit(
     repoId: RepositoryId,
     message: string,
-    options: { amend?: boolean; signoff?: boolean } = {},
+    options: { amend?: boolean; signoff?: boolean; sign?: boolean; author?: string } = {},
   ): Promise<CommitOutcome> {
     const entry = this.registry.get(repoId);
     if (!entry) return { ok: false, error: 'Unknown repository.' };

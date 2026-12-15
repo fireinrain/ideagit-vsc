@@ -39,7 +39,7 @@
 [~] Hunk-level staging in the Commit view (line-level selection not supported)
 [x] Amend (explicit history-rewrite warning; message pre-filled from HEAD)
 [x] Sign-off (git commit --signoff)
-[~] No GPG/SSH signing toggle or author override
+[x] Sign toggle (-S, respects Git signing config) + author override
 [x] Commit message history (globalState, de-duplicated, max 20) + commit.template prefill
 [~] Commit checks provider API (built-in index check; external providers registrable via the extension API; no language providers shipped)
 [x] Commit and Push (reuses the guarded push flow)

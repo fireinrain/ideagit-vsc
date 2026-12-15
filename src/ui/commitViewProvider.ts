@@ -179,7 +179,9 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
           await this.commit(message.payload.message, {
             amend: message.payload.amend === true,
             signoff: message.payload.signoff === true,
+            sign: message.payload.sign === true,
             push: message.payload.push === true,
+            ...(message.payload.author ? { author: message.payload.author } : {}),
             ...(message.payload.changelistId ? { changelistId: message.payload.changelistId } : {}),
           });
           break;
@@ -335,7 +337,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
 
   private async commit(
     message: string,
-    options: { amend: boolean; signoff: boolean; push: boolean; changelistId?: string },
+    options: { amend: boolean; signoff: boolean; sign: boolean; author?: string; push: boolean; changelistId?: string },
   ): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
@@ -405,6 +407,8 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
       const result = await this.deps.changes.commit(repoId, message, {
         amend: options.amend,
         signoff: options.signoff,
+        sign: options.sign,
+        ...(options.author ? { author: options.author } : {}),
       });
       this.send('commit.result', result.ok ? { success: true } : { success: false, error: result.error }, repoId);
       if (!result.ok) {
@@ -726,9 +730,11 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
         <button id="commit-history" class="icon-button" data-icon-name="history" title="Recent commit messages" aria-label="Recent commit messages"></button>
       </div>
+      <input id="author-override" type="text" placeholder="Author override (Name &lt;email&gt;)" aria-label="Author override">
       <div class="commit-actions">
         <label class="amend-label"><input id="amend-checkbox" type="checkbox"> Amend</label>
         <label class="amend-label"><input id="signoff-checkbox" type="checkbox"> Sign-off</label>
+        <label class="amend-label"><input id="sign-checkbox" type="checkbox"> Sign</label>
         <span id="staged-count" class="staged-count">Nothing staged</span>
         <button id="commit-button" type="button" disabled><span id="commit-button-label">Commit</span></button>
         <button id="commit-push-button" type="button" class="secondary" disabled>Commit and Push</button>

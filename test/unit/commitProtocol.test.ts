@@ -105,8 +105,7 @@ describe('parseCommitWebviewMessage', () => {
     });
   });
 
-  it('carries a changelist scope id when present', () => {
-    expect(
+  it('carries a changelist scope id when present', () => {    expect(
       parseCommitWebviewMessage({
         ...base,
         type: 'commit.execute',
@@ -118,6 +117,23 @@ describe('parseCommitWebviewMessage', () => {
         ...base,
         type: 'commit.execute',
         payload: { message: 'x', changelistId: 'a\0b' },
+      }),
+    ).toEqual(expect.objectContaining({ payload: { message: 'x' } }));
+  });
+
+  it('carries sign and a valid author override only', () => {
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'commit.execute',
+        payload: { message: 'x', sign: true, author: 'Other Person <other@example.com>' },
+      }),
+    ).toMatchObject({ payload: { sign: true, author: 'Other Person <other@example.com>' } });
+    expect(
+      parseCommitWebviewMessage({
+        ...base,
+        type: 'commit.execute',
+        payload: { message: 'x', author: 'not an author' },
       }),
     ).toEqual(expect.objectContaining({ payload: { message: 'x' } }));
   });

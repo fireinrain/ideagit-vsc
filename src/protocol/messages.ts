@@ -221,6 +221,13 @@ export function readPath(value: unknown): string | undefined {
   return value;
 }
 
+/** Accepts Git's "Name <email>" author format only. */
+export function readAuthor(value: unknown): string | undefined {
+  const text = readString(value, 200);
+  if (!text || text.includes('\n')) return undefined;
+  return /^[^<>]+<[^<>\s]+@[^<>\s]+>$/.test(text) ? text : undefined;
+}
+
 /** Validates a persisted webview layout: bounded keys and finite sizes. */
 export function sanitizeLayout(input: unknown): Record<string, number> | undefined {
   if (!isRecord(input)) return undefined;
@@ -259,7 +266,7 @@ export type CommitWebviewToHost =
   | Envelope<'file.resolve', { path: string; group: ChangeGroupId }>
   | Envelope<'file.takeSide', { path: string; group: ChangeGroupId; side: 'ours' | 'theirs' | 'ask' }>
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
-  | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean; changelistId?: string }>
+  | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; sign?: boolean; author?: string; push?: boolean; changelistId?: string }>
   | Envelope<'amend.prepare', Record<string, never>>
   | Envelope<'commit.history', Record<string, never>>
   | Envelope<'commit.template', Record<string, never>>
@@ -344,6 +351,8 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       if (!message) return undefined;
       const amend = payload['amend'] === true;
       const signoff = payload['signoff'] === true;
+      const sign = payload['sign'] === true;
+      const author = readAuthor(payload['author']);
       const push = payload['push'] === true;
       const changelistId = readString(payload['changelistId'], 100);
       return {
@@ -353,6 +362,8 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
           message,
           ...(amend ? { amend: true } : {}),
           ...(signoff ? { signoff: true } : {}),
+          ...(sign ? { sign: true } : {}),
+          ...(author ? { author } : {}),
           ...(push ? { push: true } : {}),
           ...(changelistId ? { changelistId } : {}),
         },

@@ -1064,6 +1064,14 @@ describe('GitRepository (CLI port)', () => {
     repo.git('config', 'commit.template', '.gitmessage');
     expect(await git.getConfig('commit.template')).toBe('.gitmessage');
   });
+  it('commits with an author override', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a');
+    repo.git('add', '-A');
+    const git = await cliRepository(repo);
+    await git.commit('authored', { author: 'Other Person <other@example.com>' });
+    expect(repo.git('log', '-1', '--format=%an <%ae>')).toBe('Other Person <other@example.com>');
+  });
 });
 
 describe('GitRunner', () => {

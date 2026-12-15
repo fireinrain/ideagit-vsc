@@ -37,6 +37,8 @@ const commitButton = required<HTMLButtonElement>('commit-button');
 const commitButtonLabel = required('commit-button-label');
 const amendCheckbox = required<HTMLInputElement>('amend-checkbox');
 const signoffCheckbox = required<HTMLInputElement>('signoff-checkbox');
+const signCheckbox = required<HTMLInputElement>('sign-checkbox');
+const authorOverride = required<HTMLInputElement>('author-override');
 const commitPushButton = required<HTMLButtonElement>('commit-push-button');
 const stagedCountLabel = required('staged-count');
 const statusLine = required('status');
@@ -132,6 +134,7 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
       if (message.payload.success) {
         commitMessage.value = '';
         amendCheckbox.checked = false;
+        authorOverride.value = '';
         setStatus('Commit created.');
       } else {
         // Keep the message and the index intact on failure.
@@ -238,13 +241,26 @@ function updateCommitButton(): void {
 
 function postCommit(push: boolean): void {
   if (commitButton.disabled) return;
+  const author = authorOverride.value.trim();
+  if (author && !/^[^<>]+<[^<>\s]+@[^<>\s]+>$/.test(author)) {
+    setStatus('Author must use the "Name <email>" format.', 'error');
+    return;
+  }
   committing = true;
   updateCommitButton();
-  const payload: { message: string; amend?: boolean; signoff?: boolean; push?: boolean; changelistId?: string } = {
-    message: commitMessage.value,
-  };
+  const payload: {
+    message: string;
+    amend?: boolean;
+    signoff?: boolean;
+    sign?: boolean;
+    author?: string;
+    push?: boolean;
+    changelistId?: string;
+  } = { message: commitMessage.value };
   if (amendCheckbox.checked) payload.amend = true;
   if (signoffCheckbox.checked) payload.signoff = true;
+  if (signCheckbox.checked) payload.sign = true;
+  if (author) payload.author = author;
   if (push) payload.push = true;
   if (state.selectedChangelistId) payload.changelistId = state.selectedChangelistId;
   vscode.postMessage({
