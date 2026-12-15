@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
@@ -27,7 +28,7 @@ export class HostingService {
     const entry = await pickRepository(this.registry, candidate);
     if (!entry) return;
     if (!hash) {
-      void vscode.window.showErrorMessage('No commit selected.');
+      void vscode.window.showErrorMessage(t('No commit selected.'));
       return;
     }
     const info = await this.resolveHosting(entry);
@@ -38,25 +39,25 @@ export class HostingService {
     try {
       const remotes = await entry.git.remotes();
       if (remotes.length === 0) {
-        void vscode.window.showErrorMessage('No remote configured for this repository.');
+        void vscode.window.showErrorMessage(t('No remote configured for this repository.'));
         return undefined;
       }
       const name = remotes.includes('origin') ? 'origin' : (remotes[0] as string);
       const url = await entry.git.remoteUrl(name);
       if (!url) {
-        void vscode.window.showErrorMessage(`Cannot read the URL of remote '${name}'.`);
+        void vscode.window.showErrorMessage(t("Cannot read the URL of remote '{0}'.", name));
         return undefined;
       }
       const info = parseRemoteUrl(url);
       if (!info) {
-        void vscode.window.showErrorMessage(`Cannot derive a web URL from remote '${name}'.`);
+        void vscode.window.showErrorMessage(t("Cannot derive a web URL from remote '{0}'.", name));
         return undefined;
       }
       return info;
     } catch (error) {
       this.logger.error('Resolve hosting failed', error);
       void vscode.window.showErrorMessage(
-        `Cannot resolve the remote: ${error instanceof Error ? error.message : String(error)}`,
+        t('Cannot resolve the remote: {0}', error instanceof Error ? error.message : String(error)),
       );
       return undefined;
     }

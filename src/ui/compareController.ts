@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import type { RepositoryRegistry } from '../application/repositoryRegistry';
 import type { RefreshCoordinator } from '../application/refreshCoordinator';
 import type { Logger } from '../common/logger';
@@ -39,11 +40,11 @@ export class CompareController {
     ];
     const uniqueRefs = [...new Set(refs)];
 
-    const first = target?.ref ?? (await this.pickRef(uniqueRefs, 'First revision'));
+    const first = target?.ref ?? (await this.pickRef(uniqueRefs, t('First revision')));
     if (!first) return;
     const second = await this.pickRef(
       uniqueRefs.filter((ref) => ref !== first),
-      'Second revision',
+      t('Second revision'),
     );
     if (!second) return;
 
@@ -53,7 +54,7 @@ export class CompareController {
       from = await entry.git.resolveCommit(first);
       to = await entry.git.resolveCommit(second);
     } catch (error) {
-      this.fail('Cannot resolve revisions', error);
+      this.fail(t('Cannot resolve revisions'), error);
       return;
     }
 
@@ -61,21 +62,21 @@ export class CompareController {
     try {
       files = await entry.git.changedFilesBetween(from, to);
     } catch (error) {
-      this.fail('Cannot compare revisions', error);
+      this.fail(t('Cannot compare revisions'), error);
       return;
     }
     if (files.length === 0) {
-      void vscode.window.showInformationMessage(`'${first}' and '${second}' have no differences.`);
+      void vscode.window.showInformationMessage(t("'{0}' and '{1}' have no differences.", first, second));
       return;
     }
 
     const picked = await vscode.window.showQuickPick(
       files.map((file) => ({
         label: file.path,
-        description: `${file.status}${file.originalPath ? ` from ${file.originalPath}` : ''}`,
+        description: file.originalPath ? t('{0} from {1}', file.status, file.originalPath) : file.status,
         file,
       })),
-      { placeHolder: `${files.length} changed file(s): ${first} ↔ ${second}` },
+      { placeHolder: t('{0} changed file(s): {1} ↔ {2}', files.length, first, second) },
     );
     if (!picked) return;
 
@@ -83,7 +84,7 @@ export class CompareController {
     const contentRef = file.status === 'D' ? from : to;
     const content = await entry.git.showFile(contentRef, file.path).catch(() => undefined);
     if (content && content.subarray(0, BINARY_PROBE_BYTES).includes(0)) {
-      void vscode.window.showWarningMessage('Binary file: text diff is not available.');
+      void vscode.window.showWarningMessage(t('Binary file: text diff is not available.'));
       return;
     }
 
@@ -95,7 +96,7 @@ export class CompareController {
       'vscode.diff',
       leftUri,
       rightUri,
-      `${file.originalPath ? `${file.originalPath} → ` : ''}${file.path} (${first} ↔ ${second})`,
+      t('{0}{1} ({2} ↔ {3})', file.originalPath ? `${file.originalPath} → ` : '', file.path, first, second),
       { preview: true },
     );
   }
@@ -106,6 +107,6 @@ export class CompareController {
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
-    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, error instanceof Error ? error.message : String(error)));
   }
 }

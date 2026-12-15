@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import type { RepositoryRegistry } from '../application/repositoryRegistry';
 import type { Logger } from '../common/logger';
 import { toRepoRelativePath } from '../common/pathSafety';
@@ -33,11 +34,11 @@ export class FileHistoryController {
     try {
       history = await entry.git.fileHistory(target.path, 200);
     } catch (error) {
-      this.fail('Cannot read file history', error);
+      this.fail(t('Cannot read file history'), error);
       return;
     }
     if (history.length === 0) {
-      void vscode.window.showInformationMessage('No history for this file.');
+      void vscode.window.showInformationMessage(t('No history for this file.'));
       return;
     }
 
@@ -47,7 +48,7 @@ export class FileHistoryController {
         description: `${new Date(item.authorDate).toLocaleDateString()} · ${item.authorName}`,
         item,
       })),
-      { placeHolder: `History of ${target.path}`, matchOnDescription: true },
+      { placeHolder: t('History of {0}', target.path), matchOnDescription: true },
     );
     if (!picked) return;
 
@@ -59,7 +60,7 @@ export class FileHistoryController {
       'vscode.diff',
       leftUri,
       rightUri,
-      `${target.path} (${picked.item.hash.slice(0, 8)} ↔ working tree)`,
+      t('{0} ({1} ↔ working tree)', target.path, picked.item.hash.slice(0, 8)),
       { preview: true },
     );
   }
@@ -74,11 +75,11 @@ export class FileHistoryController {
     try {
       blamed = await entry.git.blame(target.path);
     } catch (error) {
-      this.fail('Cannot read blame', error);
+      this.fail(t('Cannot read blame'), error);
       return;
     }
     if (blamed.length === 0) {
-      void vscode.window.showInformationMessage('No blame information for this file.');
+      void vscode.window.showInformationMessage(t('No blame information for this file.'));
       return;
     }
 
@@ -93,7 +94,7 @@ export class FileHistoryController {
     );
     const header = [
       target.path,
-      `${'commit'.padEnd(8)} ${'author'.padEnd(20)} ${'date'.padEnd(10)} ${'line'.padStart(5)} content`,
+      `${t('commit').padEnd(8)} ${t('author').padEnd(20)} ${t('date').padEnd(10)} ${t('line').padStart(5)} ${t('content')}`,
       '',
     ].join('\n');
     const document = await vscode.workspace.openTextDocument({
@@ -106,12 +107,12 @@ export class FileHistoryController {
   private async resolveTarget(uri?: vscode.Uri): Promise<FileTarget | undefined> {
     const candidate = uri ?? vscode.window.activeTextEditor?.document.uri;
     if (!candidate || candidate.scheme !== 'file') {
-      void vscode.window.showInformationMessage('Open a file first.');
+      void vscode.window.showInformationMessage(t('Open a file first.'));
       return undefined;
     }
     const entry = this.registry.findForPath(candidate.fsPath);
     if (!entry) {
-      void vscode.window.showErrorMessage('This file is not inside a Git repository.');
+      void vscode.window.showErrorMessage(t('This file is not inside a Git repository.'));
       return undefined;
     }
     return {
@@ -123,7 +124,7 @@ export class FileHistoryController {
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
-    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, error instanceof Error ? error.message : String(error)));
   }
 }
 
