@@ -183,7 +183,9 @@ These avoid VS Code's default shortcuts and can be reconfigured.
 - Package contributions and both webviews (Git Log, Commit) are localized
   through `package.nls.json` / `package.nls.zh-cn.json` and
   `l10n/bundle.l10n.zh-cn.json`.
-- Host notifications are still English only (see `checklist.txt`).
+- Host notifications are partially localized (conflict operation flow and
+  activation errors); the remaining services are still English (see
+  `checklist.txt`).
 
 ## Development
 

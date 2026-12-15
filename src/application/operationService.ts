@@ -6,6 +6,7 @@ import type { Logger } from '../common/logger';
 import type { ConflictOperationKind } from '../git/gitRepository';
 import type { OperationState } from '../domain/operation/operationState';
 import { pickRepository } from './repositoryPicker';
+import { t } from '../common/i18n';
 
 /**
  * Continue/Abort for merge, rebase, cherry-pick and revert.
@@ -29,28 +30,28 @@ export class OperationService {
     const operation = await entry.git.operationState(status);
     if (operation.kind === 'sequencer') {
       void vscode.window.showErrorMessage(
-        'A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to continue or abort.',
+        t('A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to continue or abort.'),
       );
       return;
     }
     const kind = toConflictKind(operation);
     if (!kind) {
-      void vscode.window.showInformationMessage('No Git operation in progress.');
+      void vscode.window.showInformationMessage(t('No Git operation in progress.'));
       return;
     }
 
     const conflicts = status.changes.filter((change) => change.conflicted).length;
     if (conflicts > 0) {
       const action = await vscode.window.showWarningMessage(
-        `${conflicts} unresolved conflict(s) remain. Resolve and stage them before continuing.`,
-        'Open Git Log',
+        t('{0} unresolved conflict(s) remain. Resolve and stage them before continuing.', conflicts),
+        t('Open Git Log'),
       );
-      if (action === 'Open Git Log') await vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
+      if (action === t('Open Git Log')) await vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
       return;
     }
 
     await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: `Continuing ${kind}…` },
+      { location: vscode.ProgressLocation.Notification, title: t('Continuing {0}…', kind) },
       async () => {
         try {
           await entry.git.continueOperation(kind);
@@ -59,10 +60,10 @@ export class OperationService {
           const after = await entry.git.operationState();
           if (after.kind !== 'idle') {
             void vscode.window.showWarningMessage(
-              `${kind} stopped again (${after.conflicts} conflict(s)). Resolve and continue, or abort.`,
+              t('{0} stopped again ({1} conflict(s)). Resolve and continue, or abort.', kind, after.conflicts),
             );
           } else {
-            this.fail(`Cannot continue ${kind}`, error);
+            this.fail(t('Cannot continue {0}', kind), error);
           }
           return;
         }
@@ -71,8 +72,8 @@ export class OperationService {
 
     await this.refresh.refresh(entry.identity.repoId);
     const after = await entry.git.operationState();
-    if (after.kind === 'idle') vscode.window.setStatusBarMessage(`${kind} completed`, 3000);
-    else void vscode.window.showWarningMessage(`${kind} is still in progress (${after.conflicts} conflict(s)).`);
+    if (after.kind === 'idle') vscode.window.setStatusBarMessage(t('{0} completed', kind), 3000);
+    else void vscode.window.showWarningMessage(t('{0} is still in progress ({1} conflict(s)).', kind, after.conflicts));
   }
 
   async abortOperation(candidate?: RepositoryId): Promise<void> {
@@ -82,34 +83,34 @@ export class OperationService {
     const operation = await entry.git.operationState();
     if (operation.kind === 'sequencer') {
       void vscode.window.showErrorMessage(
-        'A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to continue or abort.',
+        t('A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to continue or abort.'),
       );
       return;
     }
     const kind = toConflictKind(operation);
     if (!kind) {
-      void vscode.window.showInformationMessage('No Git operation in progress.');
+      void vscode.window.showInformationMessage(t('No Git operation in progress.'));
       return;
     }
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Abort the in-progress ${kind}? This restores the pre-operation state and discards conflict resolutions.`,
+      t('Abort the in-progress {0}? This restores the pre-operation state and discards conflict resolutions.', kind),
       { modal: true },
-      'Abort',
+      t('Abort'),
     );
-    if (confirmation !== 'Abort') return;
+    if (confirmation !== t('Abort')) return;
 
     try {
       await entry.git.abortOperation(kind);
     } catch (error) {
-      this.fail(`Cannot abort ${kind}`, error);
+      this.fail(t('Cannot abort {0}', kind), error);
       return;
     }
 
     await this.refresh.refresh(entry.identity.repoId);
     const after = await entry.git.operationState();
-    if (after.kind === 'idle') vscode.window.setStatusBarMessage(`${kind} aborted`, 3000);
-    else void vscode.window.showWarningMessage(`Abort did not finish; ${after.kind} is still in progress.`);
+    if (after.kind === 'idle') vscode.window.setStatusBarMessage(t('{0} aborted', kind), 3000);
+    else void vscode.window.showWarningMessage(t('Abort did not finish; {0} is still in progress.', after.kind));
   }
 
   async skipOperation(candidate?: RepositoryId): Promise<void> {
@@ -118,30 +119,30 @@ export class OperationService {
 
     const operation = await entry.git.operationState();
     if (operation.kind === 'merge') {
-      void vscode.window.showInformationMessage('A merge cannot be skipped. Resolve the conflicts or abort the merge.');
+      void vscode.window.showInformationMessage(t('A merge cannot be skipped. Resolve the conflicts or abort the merge.'));
       return;
     }
     if (operation.kind === 'sequencer') {
       void vscode.window.showErrorMessage(
-        'A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to skip it.',
+        t('A Git sequencer operation is in progress but its kind could not be determined. Use the Git CLI to skip it.'),
       );
       return;
     }
     if (operation.kind === 'idle') {
-      void vscode.window.showInformationMessage('No Git operation in progress.');
+      void vscode.window.showInformationMessage(t('No Git operation in progress.'));
       return;
     }
 
     const kind = operation.kind;
     const confirmation = await vscode.window.showWarningMessage(
-      `Skip the current ${kind} step? The changes of the current commit will be dropped from this operation.`,
+      t('Skip the current {0} step? The changes of the current commit will be dropped from this operation.', kind),
       { modal: true },
-      'Skip',
+      t('Skip'),
     );
-    if (confirmation !== 'Skip') return;
+    if (confirmation !== t('Skip')) return;
 
     await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: `Skipping ${kind} step…` },
+      { location: vscode.ProgressLocation.Notification, title: t('Skipping {0} step…', kind) },
       async () => {
         try {
           await entry.git.skipOperation(kind);
@@ -150,10 +151,10 @@ export class OperationService {
           const after = await entry.git.operationState();
           if (after.kind !== 'idle') {
             void vscode.window.showWarningMessage(
-              `${kind} stopped again (${after.conflicts} conflict(s)). Resolve and continue, skip again, or abort.`,
+              t('{0} stopped again ({1} conflict(s)). Resolve and continue, skip again, or abort.', kind, after.conflicts),
             );
           } else {
-            this.fail(`Cannot skip ${kind}`, error);
+            this.fail(t('Cannot skip {0}', kind), error);
           }
           return;
         }
@@ -162,14 +163,14 @@ export class OperationService {
 
     await this.refresh.refresh(entry.identity.repoId);
     const after = await entry.git.operationState();
-    if (after.kind === 'idle') vscode.window.setStatusBarMessage(`${kind} finished after skip`, 3000);
-    else void vscode.window.showWarningMessage(`${kind} is still in progress (${after.conflicts} conflict(s)).`);
+    if (after.kind === 'idle') vscode.window.setStatusBarMessage(t('{0} finished after skip', kind), 3000);
+    else void vscode.window.showWarningMessage(t('{0} is still in progress ({1} conflict(s)).', kind, after.conflicts));
   }
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
     const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`${title}: ${message}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, message));
   }
 }
 

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { Logger } from './common/logger';
+import { t } from './common/i18n';
 import { GitRunner } from './git/gitRunner';
 import { RepositoryRegistry } from './application/repositoryRegistry';
 import { RefreshCoordinator } from './application/refreshCoordinator';
@@ -51,8 +52,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   if (version.exitCode !== 0) {
     const detail = version.stderr.toString('utf8').trim() || `Git executable not found: ${executable}`;
     logger.error(detail);
-    const action = await vscode.window.showErrorMessage(`IdeaGit requires Git. ${detail}`, 'Open Settings');
-    if (action === 'Open Settings') {
+    const action = await vscode.window.showErrorMessage(t('IdeaGit requires Git. {0}', detail), t('Open Settings'));
+    if (action === t('Open Settings')) {
       await vscode.commands.executeCommand('workbench.action.openSettings', 'ideagit.git.executable');
     }
     return undefined;
