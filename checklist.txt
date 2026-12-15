@@ -8,6 +8,7 @@
 [x] GitRunner: argv arrays, Buffer output, timeout, cancellation, C locale, mutation queue
 [x] Repository discovery and stable id (commonGitDir:gitDir)
 [x] RepositorySnapshot with generation and debounced refresh
+[x] Git capability detection (version-gated restore / pull autostash / stash pathspec)
 [x] Change signals: targeted Git-dir watcher (objects/logs/locks filtered), editor save/file events, window focus, manual refresh
 [x] Snapshot de-duplication (views are only woken when observable state changed)
 [~] Working-tree edits made outside VS Code are not watched (picked up on focus/save/manual)

@@ -16,6 +16,7 @@ import { parseBlame, type BlameLine } from './parsers/blame';
 import { classifyGitFailure, type GitFailure } from './gitError';
 import { buildLogArgs } from './logOptions';
 import { buildCommitArgs } from './commitArgs';
+import { detectGitCapabilities, type GitCapabilities } from './capabilities';
 import type { LogFilter } from '../domain/commit/logFilter';
 import type { OperationState } from '../domain/operation/operationState';
 import type { FileChangeEntry } from '../domain/commit/commit';
@@ -53,6 +54,8 @@ interface ExecOptions {
  * as cwd through the shared GitRunner (argv array, no shell).
  */
 export class GitRepository {
+  private capabilitiesPromise: Promise<GitCapabilities> | undefined;
+
   constructor(
     readonly identity: RepositoryIdentity,
     private readonly runner: GitRunner,
@@ -60,6 +63,12 @@ export class GitRepository {
 
   get rootPath(): string {
     return this.identity.rootPath;
+  }
+
+  /** Probed once per repository; unknown versions keep features enabled. */
+  private capabilities(): Promise<GitCapabilities> {
+    this.capabilitiesPromise ??= detectGitCapabilities(this.runner, this.rootPath);
+    return this.capabilitiesPromise;
   }
 
   private async exec(args: string[], options: ExecOptions = {}) {
@@ -430,7 +439,12 @@ export class GitRepository {
   /** Unstages exactly the given paths, with a reset fallback for old Git. */
   async unstage(paths: readonly string[]): Promise<void> {
     if (paths.length === 0) return;
+    const capabilities = await this.capabilities();
     await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      if (!capabilities.restoreStaged) {
+        await this.exec(['reset', '--', ...paths]);
+        return;
+      }
       const restored = await this.runner.run({
         args: ['restore', '--staged', '--', ...paths],
         cwd: this.rootPath,
@@ -488,7 +502,10 @@ export class GitRepository {
     signal?: AbortSignal,
   ): Promise<void> {
     const strategyFlag = strategy === 'merge' ? '--no-rebase' : strategy === 'rebase' ? '--rebase' : '--ff-only';
-    const args = ['pull', '--no-edit', '--no-autostash', strategyFlag, remote, branch];
+    const args = ['pull', '--no-edit'];
+    // --no-autostash is only passed when the Git version understands it.
+    if ((await this.capabilities()).pullNoAutostash) args.push('--no-autostash');
+    args.push(strategyFlag, remote, branch);
     await this.runNetwork(args, signal);
   }
 
@@ -534,6 +551,9 @@ export class GitRepository {
   }
 
   async stashCreate(message: string, includeUntracked: boolean, paths?: readonly string[]): Promise<void> {
+    if (paths && paths.length > 0 && !(await this.capabilities()).stashPathspec) {
+      throw new Error('Stashing selected files requires Git 2.13 or newer.');
+    }
     const args = ['stash', 'push'];
     if (includeUntracked) args.push('--include-untracked');
     if (message) args.push('-m', message);
