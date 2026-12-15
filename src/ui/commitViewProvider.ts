@@ -680,7 +680,7 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
         <label class="amend-label"><input id="signoff-checkbox" type="checkbox"> Sign-off</label>
         <span id="staged-count" class="staged-count">Nothing staged</span>
         <button id="commit-button" type="button" disabled><span id="commit-button-label">Commit</span></button>
-        <button id="commit-push-button" type="button" class="secondary" disabled><span class="label-full">Commit and Push</span><span class="label-short">Push</span></button>
+        <button id="commit-push-button" type="button" class="secondary" disabled>Commit and Push</button>
       </div>
     </div>
     <footer id="status" class="status" aria-live="polite"></footer>

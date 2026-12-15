@@ -233,7 +233,6 @@
   gap: 4px;
   padding: 6px 8px;
   border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
-  container-type: inline-size;
 }
 
 #commit-message {
@@ -266,8 +265,7 @@
 }
 
 .staged-count {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   font-size: 11px;
   opacity: 0.75;
   white-space: nowrap;
@@ -283,25 +281,11 @@
   flex: 0 0 auto;
 }
 
-/* Progressive label shortening: never wrap and never show an ellipsis. */
-.label-short {
-  display: none;
-}
-
-@container (max-width: 340px) {
-  .staged-count {
-    display: none;
-  }
-}
-
-@container (max-width: 320px) {
-  .label-full {
-    display: none;
-  }
-
-  .label-short {
-    display: inline;
-  }
+/* Keep the full labels: the row clips at its right edge instead of wrapping,
+   shortening or hiding the staged count. */
+#commit-button,
+#commit-push-button {
+  flex: 0 0 auto;
 }
 
 .amend-label input[type='checkbox'] {
