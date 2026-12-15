@@ -6,6 +6,7 @@ import type { Logger } from '../common/logger';
 import { stashIndex } from '../git/parsers/stashList';
 import { pickRepository } from './repositoryPicker';
 import { summarizeConflictPaths } from '../domain/operation/conflictNavigation';
+import { t } from '../common/i18n';
 
 export interface StashEntry {
   repoId: RepositoryId;
@@ -54,7 +55,7 @@ export class StashService {
 
     const status = await entry.git.status();
     if (status.changes.length === 0) {
-      void vscode.window.showInformationMessage('Nothing to stash.');
+      void vscode.window.showInformationMessage(t('Nothing to stash.'));
       return;
     }
 
@@ -63,32 +64,32 @@ export class StashService {
       candidates.map((change) => ({
         label: change.path,
         description: change.untracked
-          ? 'untracked'
+          ? t('untracked')
           : change.originalPath
-            ? `renamed from ${change.originalPath}`
+            ? t('renamed from {0}', change.originalPath)
             : undefined,
         path: change.path,
         untracked: change.untracked,
       })),
-      { canPickMany: true, placeHolder: 'Files to stash (leave empty to stash everything)' },
+      { canPickMany: true, placeHolder: t('Files to stash (leave empty to stash everything)') },
     );
     if (!picked) return;
     const paths = picked.map((item) => item.path);
 
     const message = await vscode.window.showInputBox({
-      title: 'Stash changes',
-      prompt: 'Stash message (optional)',
-      placeHolder: 'WIP',
+      title: t('Stash changes'),
+      prompt: t('Stash message (optional)'),
+      placeHolder: t('WIP'),
       ignoreFocusOut: true,
     });
     if (message === undefined) return;
 
     const scope = await vscode.window.showQuickPick(
       [
-        { label: 'Tracked changes', value: false },
-        { label: 'Include untracked files', value: true },
+        { label: t('Tracked changes'), value: false },
+        { label: t('Include untracked files'), value: true },
       ],
-      { placeHolder: 'What should the stash include?' },
+      { placeHolder: t('What should the stash include?') },
     );
     if (!scope) return;
     // Untracked selections require -u, otherwise Git cannot match the pathspec.
@@ -97,11 +98,11 @@ export class StashService {
     try {
       await entry.git.stashCreate(message.trim(), includeUntracked, paths.length > 0 ? paths : undefined);
     } catch (error) {
-      this.fail('Stash failed', error);
+      this.fail(t('Stash failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage('Changes stashed', 3000);
+    vscode.window.setStatusBarMessage(t('Changes stashed'), 3000);
   }
 
   async apply(target?: StashTarget): Promise<void> {
@@ -118,20 +119,20 @@ export class StashService {
     const { entry, stash } = resolved;
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Drop ${stash.selector}: ${stash.message}? This cannot be undone.`,
+      t('Drop {0}: {1}? This cannot be undone.', stash.selector, stash.message),
       { modal: true },
-      'Drop',
+      t('Drop'),
     );
-    if (confirmation !== 'Drop') return;
+    if (confirmation !== t('Drop')) return;
 
     try {
       await entry.git.stashDrop(stash.selector);
     } catch (error) {
-      this.fail('Drop stash failed', error);
+      this.fail(t('Drop stash failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage('Stash dropped', 3000);
+    vscode.window.setStatusBarMessage(t('Stash dropped'), 3000);
   }
 
   private async applyOrPop(target: StashTarget | undefined, mode: 'apply' | 'pop'): Promise<void> {
@@ -148,10 +149,10 @@ export class StashService {
       const conflicts = status ? status.changes.filter((change) => change.conflicted).map((change) => change.path) : [];
       if (conflicts.length > 0) {
         const choice = await vscode.window.showWarningMessage(
-          `Stash ${mode} produced ${conflicts.length} conflict(s) (the stash was kept): ${summarizeConflictPaths(conflicts)}`,
-          'Open Merge Editor',
+          t('Stash {0} produced {1} conflict(s) (the stash was kept): {2}', mode, conflicts.length, summarizeConflictPaths(conflicts)),
+          t('Open Merge Editor'),
         );
-        if (choice === 'Open Merge Editor' && conflicts[0]) {
+        if (choice === t('Open Merge Editor') && conflicts[0]) {
           await vscode.commands.executeCommand(
             'ideagit.openConflictMerge',
             entry.identity.repoId,
@@ -159,13 +160,13 @@ export class StashService {
           );
         }
       } else {
-        this.fail(`Stash ${mode} failed`, error);
+        this.fail(t('Stash {0} failed', mode), error);
       }
       await this.refresh.refresh(entry.identity.repoId);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage(mode === 'apply' ? 'Stash applied' : 'Stash popped', 3000);
+    vscode.window.setStatusBarMessage(t(mode === 'apply' ? 'Stash applied' : 'Stash popped'), 3000);
   }
 
   private async resolveTarget(
@@ -176,7 +177,7 @@ export class StashService {
       if (!entry) return undefined;
       const stash = (await this.list(target.repoId)).find((item) => item.selector === target.selector);
       if (!stash) {
-        void vscode.window.showErrorMessage('This stash no longer exists. Refresh and try again.');
+        void vscode.window.showErrorMessage(t('This stash no longer exists. Refresh and try again.'));
         return undefined;
       }
       return { entry, stash };
@@ -187,7 +188,7 @@ export class StashService {
       all.push(...(await this.list(repository.identity.repoId)));
     }
     if (all.length === 0) {
-      void vscode.window.showInformationMessage('No stashes found.');
+      void vscode.window.showInformationMessage(t('No stashes found.'));
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
@@ -197,7 +198,7 @@ export class StashService {
         detail: stash.date,
         stash,
       })),
-      { placeHolder: 'Select stash' },
+      { placeHolder: t('Select stash') },
     );
     if (!picked) return undefined;
     const entry = this.registry.get(picked.stash.repoId);
@@ -207,6 +208,6 @@ export class StashService {
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
     const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`${title}: ${message}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, message));
   }
 }
