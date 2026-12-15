@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { ShelfStore, shelfPatchFileName, shelfRepoKey } from '../../src/persistence/shelfStore';
+import { ShelfStore, shelfPatchFileName, shelfRepoKey, shelfTitleFromFileName } from '../../src/persistence/shelfStore';
 
 const dirs: string[] = [];
 
@@ -96,5 +96,12 @@ describe('ShelfStore', () => {
     );
     expect(shelfPatchFileName('///', timestamp)).toBe('shelf-2026-12-12T10-30-00-000Z.patch');
     expect(shelfPatchFileName('x'.repeat(200), timestamp).length).toBeLessThan(110);
+  });
+
+  it('derives a shelf title from an imported file name', () => {
+    expect(shelfTitleFromFileName('/tmp/my-fix.patch')).toBe('my-fix');
+    expect(shelfTitleFromFileName('C:\\patches\\feature.diff')).toBe('feature');
+    expect(shelfTitleFromFileName('no-extension')).toBe('no-extension');
+    expect(shelfTitleFromFileName('.patch')).toBe('Imported shelf');
   });
 });

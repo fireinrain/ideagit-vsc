@@ -14,6 +14,9 @@ export interface ShelfMetadata {
   includedPaths: string[];
   hasBinary: boolean;
   note?: string;
+  /** Set when the patch was imported from a file instead of created in the IDE. */
+  source?: 'imported';
+  importedFrom?: string;
 }
 
 export interface ShelfEntry extends ShelfMetadata {
@@ -31,6 +34,8 @@ export interface CreateShelfInput {
   patch: string;
   hasBinary: boolean;
   note?: string;
+  source?: 'imported';
+  importedFrom?: string;
 }
 
 const METADATA_FILE = 'metadata.json';
@@ -72,6 +77,8 @@ export class ShelfStore {
     };
     if (input.branch) metadata.branch = input.branch;
     if (input.note) metadata.note = input.note;
+    if (input.source) metadata.source = input.source;
+    if (input.importedFrom) metadata.importedFrom = input.importedFrom;
 
     try {
       await fs.writeFile(path.join(tempDir, PATCH_FILE), input.patch, 'utf8');
@@ -136,4 +143,10 @@ export function shelfPatchFileName(title: string, timestamp: number): string {
       .slice(0, 60) || 'shelf';
   const date = new Date(timestamp).toISOString().replace(/[:.]/g, '-');
   return `${safe}-${date}.patch`;
+}
+
+/** Default shelf title for an imported patch file. */
+export function shelfTitleFromFileName(fileName: string): string {
+  const base = fileName.split(/[\\/]/).pop() ?? fileName;
+  return base.replace(/\.(patch|diff)$/i, '').trim() || 'Imported shelf';
 }

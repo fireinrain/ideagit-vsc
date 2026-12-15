@@ -3,7 +3,7 @@ import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry } from './repositoryRegistry';
 import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
-import { ShelfStore, shelfPatchFileName, type ShelfEntry } from '../persistence/shelfStore';
+import { ShelfStore, shelfPatchFileName, shelfTitleFromFileName, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
 import type { ChangelistService } from './changelistService';
 import type { ChangelistRecord } from '../domain/changelist/changelistState';
@@ -154,6 +154,72 @@ export class ShelfService implements vscode.Disposable {
     await this.refresh.refresh(repo.identity.repoId);
     void vscode.window.showInformationMessage(
       `'${file.path}' applied from shelf '${shelf.title}' to '${target.name}'. The shelf was kept.`,
+    );
+  }
+
+  /** Imports an existing .patch file as a new shelf. */
+  async importPatch(candidate?: RepositoryId): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      openLabel: 'Import Patch',
+      filters: { 'Patch file': ['patch', 'diff'] },
+    });
+    const file = picked?.[0];
+    if (!file) return;
+
+    let content: string;
+    try {
+      const bytes = await vscode.workspace.fs.readFile(file);
+      if (bytes.byteLength > 5 * 1024 * 1024) {
+        void vscode.window.showErrorMessage('Patch is too large (max 5 MB).');
+        return;
+      }
+      content = Buffer.from(bytes).toString('utf8');
+    } catch (error) {
+      this.fail('Cannot read patch', error);
+      return;
+    }
+
+    const files = splitPatchByFile(content);
+    if (files.length === 0) {
+      void vscode.window.showErrorMessage('The file does not contain an applicable Git patch.');
+      return;
+    }
+
+    const title = await vscode.window.showInputBox({
+      title: 'Import Patch as Shelf',
+      prompt: 'Shelf name',
+      value: shelfTitleFromFileName(file.path),
+      ignoreFocusOut: true,
+      validateInput: (value) => (value.trim() ? undefined : 'Name is required'),
+    });
+    if (!title) return;
+
+    const baseCommit = (await entry.git.headCommit()) ?? 'unknown';
+    const status = await entry.git.status();
+    try {
+      await this.store.create({
+        title: title.trim(),
+        repoId: entry.identity.repoId,
+        repositoryRoot: entry.identity.rootPath,
+        baseCommit,
+        includedPaths: files.map((item) => item.path),
+        patch: content,
+        hasBinary: content.includes('GIT binary patch'),
+        source: 'imported',
+        importedFrom: file.fsPath,
+        ...(status.branch.head && status.branch.head !== '(detached)' ? { branch: status.branch.head } : {}),
+      });
+    } catch (error) {
+      this.fail('Import patch failed', error);
+      return;
+    }
+    this._onDidChange.fire();
+    void vscode.window.showInformationMessage(
+      `Imported ${files.length} file(s) into shelf '${title.trim()}'.`,
     );
   }
 
