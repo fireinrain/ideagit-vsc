@@ -261,6 +261,8 @@ export type CommitWebviewToHost =
   | Envelope<'hunk.apply', { path: string; group: ChangeGroupId; hunkIndex: number }>
   | Envelope<'commit.execute', { message: string; amend?: boolean; signoff?: boolean; push?: boolean; changelistId?: string }>
   | Envelope<'amend.prepare', Record<string, never>>
+  | Envelope<'commit.history', Record<string, never>>
+  | Envelope<'commit.template', Record<string, never>>
   | Envelope<'layout.save', { panes: Record<string, number> }>
   | Envelope<'refresh', Record<string, never>>;
 
@@ -283,6 +285,7 @@ export type CommitHostToWebview =
     }>
   | Envelope<'commit.result', { success: boolean; error?: string }>
   | Envelope<'amend.message', { message: string }>
+  | Envelope<'commit.message', { message: string; source: 'history' | 'template' }>
   | Envelope<'busy', { busy: boolean; label?: string }>
   | Envelope<'error', { message: string; detail?: string }>;
 
@@ -366,6 +369,10 @@ export function parseCommitWebviewMessage(raw: unknown): CommitWebviewToHost | u
       return { ...base, type, payload: { path, group, hunkIndex } };
     }
     case 'amend.prepare':
+      return { ...base, type, payload: {} };
+    case 'commit.history':
+      return { ...base, type, payload: {} };
+    case 'commit.template':
       return { ...base, type, payload: {} };
     default:
       return undefined;

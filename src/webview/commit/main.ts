@@ -32,6 +32,7 @@ const diffTitle = required('diff-title');
 const diffPreview = required<HTMLDivElement>('diff-preview');
 const openDiffButton = required<HTMLButtonElement>('open-diff');
 const commitMessage = required<HTMLTextAreaElement>('commit-message');
+const commitHistoryButton = required<HTMLButtonElement>('commit-history');
 const commitButton = required<HTMLButtonElement>('commit-button');
 const commitButtonLabel = required('commit-button-label');
 const amendCheckbox = required<HTMLInputElement>('amend-checkbox');
@@ -42,6 +43,7 @@ const statusLine = required('status');
 
 let stagedCount = 0;
 let committing = false;
+let templateRequested = false;
 
 initIcons();
 
@@ -108,6 +110,16 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
     case 'init':
       renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.changelists);
       initLayout(message.payload.layout);
+      if (!templateRequested && !commitMessage.value.trim()) {
+        templateRequested = true;
+        vscode.postMessage({
+          v: PROTOCOL_VERSION,
+          requestId: nextId(),
+          type: 'commit.template',
+          repoId: state.selectedRepoId,
+          payload: {},
+        });
+      }
       break;
     case 'changes':
       renderChanges(message.payload);
@@ -131,6 +143,12 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
       commitMessage.value = message.payload.message;
       updateCommitButton();
       commitMessage.focus();
+      break;
+    case 'commit.message':
+      // A template only fills an empty message; history selection replaces it.
+      if (message.payload.source === 'template' && commitMessage.value.trim().length > 0) break;
+      commitMessage.value = message.payload.message;
+      updateCommitButton();
       break;
     case 'busy':
       setBusy(message.payload.busy, message.payload.label);
@@ -180,6 +198,15 @@ openDiffButton.addEventListener('click', () => {
 });
 
 commitMessage.addEventListener('input', updateCommitButton);
+commitHistoryButton.addEventListener('click', () => {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'commit.history',
+    repoId: state.selectedRepoId,
+    payload: {},
+  });
+});
 amendCheckbox.addEventListener('change', () => {
   updateCommitButton();
   if (!amendCheckbox.checked) return;

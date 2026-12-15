@@ -18,6 +18,7 @@ import { ShelfTreeProvider, type ShelfNode } from './ui/shelfTree';
 import { ShelfService } from './application/shelfService';
 import { ShelfStore } from './persistence/shelfStore';
 import { LayoutStore } from './persistence/layoutStore';
+import { CommitMessageStore } from './persistence/commitMessageStore';
 import { BranchTreeProvider, type BranchNode } from './ui/branchTree';
 import { BranchService } from './application/branchService';
 import { FileHistoryController } from './ui/fileHistoryController';
@@ -138,6 +139,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       commitChecks,
       layout: layoutStore,
       changelists: changelistService,
+      messageStore: new CommitMessageStore(context.globalState),
       logger,
     },
     context.extensionUri,

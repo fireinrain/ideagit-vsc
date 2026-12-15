@@ -79,6 +79,14 @@ export class GitRepository {
     return parseForEachRef(result.stdout);
   }
 
+  /** Reads a Git config value; undefined when unset. */
+  async getConfig(key: string): Promise<string | undefined> {
+    const result = await this.runner.run({ args: ['config', '--get', key], cwd: this.rootPath });
+    if (result.exitCode === 0) return result.stdout.toString('utf8').trim() || undefined;
+    if (result.exitCode === 1) return undefined;
+    throw new GitCommandError(classifyGitFailure(result.exitCode, result.stderr.toString('utf8')));
+  }
+
   async remotes(): Promise<string[]> {
     const result = await this.exec(['remote']);
     return result.stdout

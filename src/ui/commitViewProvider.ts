@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
+import { promises as fs } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import {
   PROTOCOL_VERSION,
@@ -22,6 +23,7 @@ import { gitBlobUri } from './gitBlobContentProvider';
 import type { CommitChecksService } from '../application/commitCheckRegistry';
 import type { LayoutStore } from '../persistence/layoutStore';
 import type { ChangelistService } from '../application/changelistService';
+import type { CommitMessageStore } from '../persistence/commitMessageStore';
 import { listIdForPath, stagedPathsOutsideChangelist, type RepositoryChangelists } from '../domain/changelist/changelistState';
 
 export interface CommitViewDeps {
@@ -31,6 +33,7 @@ export interface CommitViewDeps {
   commitChecks: CommitChecksService;
   layout: LayoutStore;
   changelists: ChangelistService;
+  messageStore: CommitMessageStore;
   logger: Logger;
 }
 
@@ -182,6 +185,12 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
           break;
         case 'amend.prepare':
           await this.sendAmendMessage();
+          break;
+        case 'commit.history':
+          await this.showMessageHistory();
+          break;
+        case 'commit.template':
+          await this.sendCommitTemplate();
           break;
         case 'refresh':
           await this.sendChanges();
@@ -403,6 +412,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         return;
       }
       committed = true;
+      await this.deps.messageStore.add(message);
       await this.deps.refresh.refresh(repoId);
       await this.sendChanges();
     } finally {
@@ -410,6 +420,44 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     }
     if (committed && options.push) {
       await vscode.commands.executeCommand('ideagit.push', repoId);
+    }
+  }
+
+  private async showMessageHistory(): Promise<void> {
+    const history = this.deps.messageStore.list();
+    if (history.length === 0) {
+      void vscode.window.showInformationMessage('No recent commit messages.');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      history.map((message) => ({
+        label: message.split('\n')[0] ?? '',
+        description: message.includes('\n') ? 'multi-line' : undefined,
+        message,
+      })),
+      { placeHolder: 'Recent commit messages', matchOnDescription: true },
+    );
+    if (!picked) return;
+    this.send('commit.message', { message: picked.message, source: 'history' }, this.selectedRepoId);
+  }
+
+  private async sendCommitTemplate(): Promise<void> {
+    const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return;
+    try {
+      const configured = await entry.git.getConfig('commit.template');
+      if (!configured) return;
+      const resolved = path.isAbsolute(configured)
+        ? configured
+        : path.resolve(entry.identity.rootPath, configured);
+      const content = await fs.readFile(resolved, 'utf8');
+      this.send('commit.message', { message: content.slice(0, 100_000), source: 'template' }, repoId);
+    } catch (error) {
+      this.deps.logger.warn(
+        `Cannot read commit.template: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -674,7 +722,10 @@ function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
       </section>
     </main>
     <div class="commit-box">
-      <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
+      <div class="commit-message-row">
+        <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
+        <button id="commit-history" class="icon-button" data-icon-name="history" title="Recent commit messages" aria-label="Recent commit messages"></button>
+      </div>
       <div class="commit-actions">
         <label class="amend-label"><input id="amend-checkbox" type="checkbox"> Amend</label>
         <label class="amend-label"><input id="signoff-checkbox" type="checkbox"> Sign-off</label>

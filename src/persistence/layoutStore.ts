@@ -1,7 +1,6 @@
-export interface MementoLike {
-  get<T>(key: string, defaultValue: T): T;
-  update(key: string, value: unknown): Thenable<void>;
-}
+import type { MementoLike } from './memento';
+
+export type { MementoLike };
 
 /**
  * Persists webview pane sizes in workspaceState so layouts survive panel

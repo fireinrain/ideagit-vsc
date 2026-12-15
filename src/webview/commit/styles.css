@@ -255,6 +255,20 @@
   outline-offset: -1px;
 }
 
+.commit-message-row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.commit-message-row #commit-message {
+  flex: 1;
+}
+
+.commit-message-row .icon-button {
+  height: 24px;
+}
+
 .commit-actions {
   display: flex;
   align-items: center;

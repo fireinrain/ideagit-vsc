@@ -40,7 +40,7 @@
 [x] Amend (explicit history-rewrite warning; message pre-filled from HEAD)
 [x] Sign-off (git commit --signoff)
 [~] No GPG/SSH signing toggle or author override
-[~] No commit message history or commit.template support
+[x] Commit message history (globalState, de-duplicated, max 20) + commit.template prefill
 [~] Commit checks provider API (built-in index check; external providers registrable via the extension API; no language providers shipped)
 [x] Commit and Push (reuses the guarded push flow)
 [~] Conflict "Mark Resolved" stages the file; no automatic non-conflicting block merge

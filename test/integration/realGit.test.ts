@@ -1055,6 +1055,15 @@ describe('GitRepository (CLI port)', () => {
     );
     expect(await git.localBranchExists('feature/remote')).toBe(true);
   });
+  it('reads Git config values', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a');
+    repo.commit('first');
+    const git = await cliRepository(repo);
+    expect(await git.getConfig('commit.template')).toBeUndefined();
+    repo.git('config', 'commit.template', '.gitmessage');
+    expect(await git.getConfig('commit.template')).toBe('.gitmessage');
+  });
 });
 
 describe('GitRunner', () => {
