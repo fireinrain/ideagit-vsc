@@ -180,10 +180,10 @@ These avoid VS Code's default shortcuts and can be reconfigured.
 
 ## Localization
 
-- Package contributions (commands, views, settings, welcome pages) are
-  localized through `package.nls.json` and `package.nls.zh-cn.json`.
-- Runtime notifications and webview strings are still English only (see
-  `checklist.txt`).
+- Package contributions and both webviews (Git Log, Commit) are localized
+  through `package.nls.json` / `package.nls.zh-cn.json` and
+  `l10n/bundle.l10n.zh-cn.json`.
+- Host notifications are still English only (see `checklist.txt`).
 
 ## Development
 

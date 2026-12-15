@@ -1,6 +1,6 @@
 import './styles.css';
 import { PROTOCOL_VERSION } from '../../protocol/messages';
-import type { CommitFileItem, CommitHostToWebview } from '../../protocol/messages';
+import type { CommitFileItem, CommitHostToWebview, CommitStrings } from '../../protocol/messages';
 import type { ChangeGroupId } from '../../domain/status/changeGroups';
 import { icon, initIcons } from '../shared/icons';
 import { measureHeight } from '../shared/layout';
@@ -8,6 +8,9 @@ import { measureHeight } from '../shared/layout';
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
 const vscode = acquireVsCodeApi();
+
+// Provided by the host on init; rendering only happens after that.
+let strings: CommitStrings;
 
 interface State {
   selectedRepoId?: string;
@@ -124,6 +127,7 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
   const message = event.data;
   switch (message.type) {
     case 'init':
+      strings = message.payload.strings;
       renderInit(message.payload.repos, message.payload.selectedRepoId, message.payload.changelists);
       initLayout(message.payload.layout);
       if (!templateRequested && !commitMessage.value.trim()) {
@@ -149,10 +153,10 @@ window.addEventListener('message', (event: MessageEvent<CommitHostToWebview>) =>
         commitMessage.value = '';
         amendCheckbox.checked = false;
         authorOverride.value = '';
-        setStatus('Commit created.');
+        setStatus(strings.commitCreated);
       } else {
         // Keep the message and the index intact on failure.
-        setStatus(message.payload.error ?? 'Commit failed.', 'error');
+        setStatus(message.payload.error ?? strings.commitFailed, 'error');
       }
       updateCommitButton();
       break;
@@ -249,15 +253,15 @@ function updateCommitButton(): void {
   const canCommit = hasContent && commitMessage.value.trim().length > 0 && !committing;
   commitButton.disabled = !canCommit;
   commitPushButton.disabled = !canCommit;
-  commitButtonLabel.textContent = amendCheckbox.checked ? 'Amend' : 'Commit';
-  stagedCountLabel.textContent = stagedCount > 0 ? `${stagedCount} staged` : 'Nothing staged';
+  commitButtonLabel.textContent = amendCheckbox.checked ? strings.amend : strings.commit;
+  stagedCountLabel.textContent = stagedCount > 0 ? format(strings.stagedCount, stagedCount) : strings.nothingStaged;
 }
 
 function postCommit(push: boolean): void {
   if (commitButton.disabled) return;
   const author = authorOverride.value.trim();
   if (author && !/^[^<>]+<[^<>\s]+@[^<>\s]+>$/.test(author)) {
-    setStatus('Author must use the "Name <email>" format.', 'error');
+    setStatus(strings.invalidAuthor, 'error');
     return;
   }
   committing = true;
@@ -286,12 +290,18 @@ function postCommit(push: boolean): void {
   });
 }
 
-const GROUPS: { id: ChangeGroupId; title: string; icon: string }[] = [
-  { id: 'conflicted', title: 'Merge Conflicts', icon: 'merge' },
-  { id: 'staged', title: 'Staged Changes', icon: 'commit' },
-  { id: 'unstaged', title: 'Unstaged Changes', icon: 'changes' },
-  { id: 'untracked', title: 'Untracked Files', icon: 'changes' },
-];
+function groups(): { id: ChangeGroupId; title: string; icon: string }[] {
+  return [
+    { id: 'conflicted', title: strings.groupConflicts, icon: 'merge' },
+    { id: 'staged', title: strings.groupStaged, icon: 'commit' },
+    { id: 'unstaged', title: strings.groupUnstaged, icon: 'changes' },
+    { id: 'untracked', title: strings.groupUntracked, icon: 'changes' },
+  ];
+}
+
+function groupTitle(id: ChangeGroupId): string {
+  return groups().find((group) => group.id === id)?.title ?? id;
+}
 
 function renderInit(
   repos: { repoId: string; label: string }[],
@@ -312,7 +322,7 @@ function renderInit(
   changelistSelect.replaceChildren();
   const all = document.createElement('option');
   all.value = '';
-  all.textContent = 'All changelists';
+  all.textContent = strings.allChangelists;
   changelistSelect.append(all);
   for (const list of changelists ?? []) {
     const option = document.createElement('option');
@@ -368,7 +378,7 @@ ROW_HEIGHT = measureHeight('file-row', changesContainer, ROW_HEIGHT_DEFAULT);
 
 function buildRows(): ChangeRow[] {
   const result: ChangeRow[] = [];
-  for (const group of GROUPS) {
+  for (const group of groups()) {
     const items = visibleItems(state.items[group.id]);
     if (items.length === 0) continue;
     const collapsed = state.collapsed.has(group.id);
@@ -472,21 +482,21 @@ function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement 
   actions.className = 'file-actions';
   if (group === 'conflicted') {
     actions.append(
-      makeAction('Merge', 'Open the VS Code merge editor', () => postChangeAction('file.merge', item.path, group)),
-      makeAction('Take…', 'Take one side of the conflict', () => postTakeSide(item.path, group)),
-      makeAction('Resolve', 'Stage the resolved file', () => postChangeAction('file.resolve', item.path, group)),
+      makeAction(strings.merge, strings.mergeEditorTitle, () => postChangeAction('file.merge', item.path, group)),
+      makeAction(strings.take, strings.takeSideTitle, () => postTakeSide(item.path, group)),
+      makeAction(strings.resolve, strings.resolveFileTitle, () => postChangeAction('file.resolve', item.path, group)),
     );
   } else if (group === 'staged') {
     actions.append(
-      makeAction('Unstage', 'Unstage this file (index → HEAD)', () => postChangeAction('file.unstage', item.path, group)),
-      makeAction('Discard', 'Discard all changes in this file', () => postChangeAction('file.discard', item.path, group)),
+      makeAction(strings.unstage, strings.unstageFileTitle, () => postChangeAction('file.unstage', item.path, group)),
+      makeAction(strings.discard, strings.discardFileTitle, () => postChangeAction('file.discard', item.path, group)),
     );
   } else {
     actions.append(
-      makeAction('Stage', 'Stage this file (worktree → index)', () => postChangeAction('file.stage', item.path, group)),
+      makeAction(strings.stage, strings.stageFileTitle, () => postChangeAction('file.stage', item.path, group)),
       makeAction(
-        group === 'untracked' ? 'Delete' : 'Discard',
-        group === 'untracked' ? 'Delete this untracked file' : 'Discard working tree changes',
+        group === 'untracked' ? strings.delete : strings.discard,
+        group === 'untracked' ? strings.deleteUntrackedTitle : strings.discardWorktreeTitle,
         () => postChangeAction('file.discard', item.path, group),
       ),
     );
@@ -506,7 +516,7 @@ function createFileRow(item: CommitFileItem, group: ChangeGroupId): HTMLElement 
   });
   row.tabIndex = 0;
   row.setAttribute('role', 'button');
-  row.setAttribute('aria-label', `Select ${group} change ${item.path}`);
+  row.setAttribute('aria-label', format(strings.selectChange, groupTitle(group), item.path));
   row.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -561,11 +571,11 @@ function renderDiff(payload: Extract<CommitHostToWebview, { type: 'diff.preview'
   openDiffButton.disabled = false;
 
   if (payload.binary) {
-    appendPlain('Binary file: text preview is not available.');
+    appendPlain(strings.binaryDiffUnavailable);
     return;
   }
   if (!payload.patch) {
-    appendPlain('No textual changes for this file.');
+    appendPlain(strings.noTextualChanges);
     return;
   }
 
@@ -590,7 +600,7 @@ function renderDiff(payload: Extract<CommitHostToWebview, { type: 'diff.preview'
     currentHunk.append(line);
   }
 
-  if (payload.truncated) appendPlain('… diff truncated …');
+  if (payload.truncated) appendPlain(strings.diffTruncated);
 }
 
 interface HunkView {
@@ -611,7 +621,6 @@ function createHunkView(
 ): HunkView {
   const selection = new Set<number>();
   let bodyIndex = -1;
-  const verb = group === 'staged' ? 'Unstage' : 'Stage';
 
   const block = document.createElement('div');
   block.className = 'hunk';
@@ -628,8 +637,10 @@ function createHunkView(
     if (!button) return;
     button.textContent =
       selection.size > 0
-        ? `${verb} ${selection.size} line${selection.size === 1 ? '' : 's'}`
-        : `${verb} hunk`;
+        ? format(group === 'staged' ? strings.unstageLines : strings.stageLines, selection.size)
+        : group === 'staged'
+          ? strings.unstageHunk
+          : strings.stageHunk;
   };
 
   if (canApply) {
@@ -637,10 +648,7 @@ function createHunkView(
     button.type = 'button';
     button.className = 'hunk-action';
     updateButton();
-    button.title =
-      group === 'staged'
-        ? 'Remove the selected lines (or the whole hunk) from the index'
-        : 'Add the selected lines (or the whole hunk) to the index';
+    button.title = group === 'staged' ? strings.unstageHunk : strings.stageHunk;
     button.addEventListener('click', () => {
       const common = { v: PROTOCOL_VERSION, requestId: nextId(), repoId: state.selectedRepoId };
       if (selection.size > 0) {
@@ -674,8 +682,8 @@ function createHunkView(
         lineElement.tabIndex = 0;
         lineElement.setAttribute('role', 'checkbox');
         lineElement.setAttribute('aria-checked', 'false');
-        lineElement.setAttribute('aria-label', `Select line ${bodyIndex + 1} for staging`);
-        lineElement.title = 'Click to select this line for staging';
+        lineElement.setAttribute('aria-label', format(strings.selectLine, bodyIndex + 1));
+        lineElement.title = strings.selectLineTitle;
         const toggle = (): void => {
           if (selection.has(index)) selection.delete(index);
           else selection.add(index);
@@ -711,11 +719,15 @@ function setStatus(text: string, kind?: 'error'): void {
 
 function setBusy(busy: boolean, label?: string): void {
   if (busy) {
-    setStatus(label ?? 'Working…');
+    setStatus(label ?? strings.working);
     statusLine.classList.add('busy');
   } else {
     statusLine.classList.remove('busy');
   }
+}
+
+function format(template: string, ...values: (string | number)[]): string {
+  return values.reduce<string>((text, value, index) => text.replace(`{${index}}`, String(value)), template);
 }
 
 let requestSeq = 0;

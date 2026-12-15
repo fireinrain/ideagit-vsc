@@ -1,7 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { promises as fs } from 'node:fs';
-import { randomBytes } from 'node:crypto';
 import {
   PROTOCOL_VERSION,
   parseCommitWebviewMessage,
@@ -20,6 +19,7 @@ import { headLabel } from '../domain/repository/headState';
 import type { ChangeGroupId, GroupedChange } from '../domain/status/changeGroups';
 import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
+import { commitStrings, renderCommitHtml } from './commitHtml';
 import type { CommitChecksService } from '../application/commitCheckRegistry';
 import type { LayoutStore } from '../persistence/layoutStore';
 import type { ChangelistService } from '../application/changelistService';
@@ -82,7 +82,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         vscode.Uri.joinPath(this.extensionUri, 'resources'),
       ],
     };
-    view.webview.html = renderHtml(view.webview, this.extensionUri);
+    view.webview.html = renderCommitHtml(view.webview, this.extensionUri);
     view.webview.onDidReceiveMessage((raw: unknown) => void this.onMessage(raw), undefined, this.disposables);
     view.onDidDispose(
       () => {
@@ -246,7 +246,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         headLabel: snapshot && snapshot.head.kind !== 'unknown' ? headLabel(snapshot.head) : '',
       };
     });
-    const payload: HostPayload<'init'> = { repos };
+    const payload: HostPayload<'init'> = { repos, strings: commitStrings() };
     if (this.selectedRepoId) {
       payload.selectedRepoId = this.selectedRepoId;
       const state = this.deps.changelists.get(this.selectedRepoId);
@@ -734,71 +734,4 @@ function toItems(items: readonly GroupedChange[], state: RepositoryChangelists):
     if (item.originalPath) entry.originalPath = item.originalPath;
     return entry;
   });
-}
-
-function renderHtml(webview: vscode.Webview, extensionUri: vscode.Uri): string {
-  const nonce = randomBytes(16).toString('base64');
-  const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'commit.css'));
-  const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'commit.js'));
-  const iconBaseUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'resources', 'icons'));
-  const csp = [
-    "default-src 'none'",
-    `img-src ${webview.cspSource} data:`,
-    `style-src ${webview.cspSource}`,
-    `font-src ${webview.cspSource}`,
-    `script-src 'nonce-${nonce}'`,
-  ].join('; ');
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="${csp}">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${styleUri}">
-  <title>Commit</title>
-</head>
-<body data-icon-base="${iconBaseUri}">
-  <div class="app" id="app">
-    <header class="toolbar">
-      <select id="repo-select" aria-label="Repository"></select>
-      <select id="changelist-select" aria-label="Changelist filter"><option value="">All changelists</option></select>
-      <span id="head-label" class="branch-chip"></span>
-      <span id="operation-label" class="operation-chip" hidden></span>
-      <span class="spacer"></span>
-      <button id="refresh" class="icon-button" data-icon-name="refresh" title="Refresh" aria-label="Refresh"></button>
-    </header>
-    <main class="body">
-      <section class="changes-pane">
-        <div id="changes" class="changes"></div>
-      </section>
-      <div id="splitter-horizontal" class="splitter splitter-horizontal" role="separator" aria-orientation="horizontal" aria-label="Resize changes pane" tabindex="0"></div>
-      <section class="diff-pane">
-        <div class="pane-title">
-          <span class="pane-title-label" data-icon-name="diff"><span id="diff-title">Diff</span></span>
-          <button id="open-diff" class="secondary" type="button" disabled>Open Diff</button>
-        </div>
-        <div id="diff-preview" class="diff-preview"></div>
-      </section>
-    </main>
-    <div class="commit-box">
-      <div class="commit-message-row">
-        <textarea id="commit-message" placeholder="Commit message" rows="3" aria-label="Commit message"></textarea>
-        <button id="commit-history" class="icon-button" data-icon-name="history" title="Recent commit messages" aria-label="Recent commit messages"></button>
-      </div>
-      <input id="author-override" type="text" placeholder="Author override (Name &lt;email&gt;)" aria-label="Author override">
-      <div class="commit-actions">
-        <label class="amend-label"><input id="amend-checkbox" type="checkbox"> Amend</label>
-        <label class="amend-label"><input id="signoff-checkbox" type="checkbox"> Sign-off</label>
-        <label class="amend-label"><input id="sign-checkbox" type="checkbox"> Sign</label>
-        <span id="staged-count" class="staged-count">Nothing staged</span>
-        <button id="commit-button" type="button" disabled><span id="commit-button-label">Commit</span></button>
-        <button id="commit-push-button" type="button" class="secondary" disabled>Commit and Push</button>
-      </div>
-    </div>
-    <footer id="status" class="status" aria-live="polite"></footer>
-  </div>
-  <script nonce="${nonce}" src="${scriptUri}"></script>
-</body>
-</html>`;
 }

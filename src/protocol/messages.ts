@@ -11,6 +11,50 @@ import type { ChangeGroupId } from '../domain/status/changeGroups';
 
 export const PROTOCOL_VERSION = 1 as const;
 
+/** UI strings for the Commit webview, translated by the extension host. */
+export interface CommitStrings {
+  allChangelists: string;
+  groupConflicts: string;
+  groupStaged: string;
+  groupUnstaged: string;
+  groupUntracked: string;
+  nothingStaged: string;
+  stagedCount: string;
+  noChanges: string;
+  binaryDiffUnavailable: string;
+  noTextualChanges: string;
+  diffTruncated: string;
+  commit: string;
+  amend: string;
+  stage: string;
+  unstage: string;
+  discard: string;
+  delete: string;
+  merge: string;
+  take: string;
+  resolve: string;
+  stageHunk: string;
+  unstageHunk: string;
+  stageLines: string;
+  unstageLines: string;
+  working: string;
+  commitCreated: string;
+  commitFailed: string;
+  invalidAuthor: string;
+  selectChange: string;
+  selectLine: string;
+  selectLineTitle: string;
+  stageFileTitle: string;
+  unstageFileTitle: string;
+  discardFileTitle: string;
+  deleteUntrackedTitle: string;
+  discardWorktreeTitle: string;
+  mergeEditorTitle: string;
+  takeSideTitle: string;
+  resolveFileTitle: string;
+  historyTitle: string;
+}
+
 export interface RepoListItem {
   repoId: string;
   label: string;
@@ -299,7 +343,7 @@ export type CommitWebviewToHost =
   | Envelope<'refresh', Record<string, never>>;
 
 export type CommitHostToWebview =
-  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; layout?: Record<string, number>; changelists?: { id: string; name: string; isDefault: boolean }[] }>
+  | Envelope<'init', { repos: RepoListItem[]; selectedRepoId?: string; layout?: Record<string, number>; changelists?: { id: string; name: string; isDefault: boolean }[]; strings: CommitStrings }>
   | Envelope<'changes', {
       headLabel: string;
       operationLabel: string;
