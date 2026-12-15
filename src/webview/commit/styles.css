@@ -259,12 +259,25 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .staged-count {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 11px;
   opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#commit-button,
+#commit-push-button {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .amend-label {
@@ -274,6 +287,7 @@
   font-size: 11px;
   white-space: nowrap;
   cursor: pointer;
+  flex: 0 0 auto;
 }
 
 .amend-label input[type='checkbox'] {
