@@ -6,6 +6,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { isPathInside } from '../common/pathSafety';
 import { pickRepository } from './repositoryPicker';
+import { t } from '../common/i18n';
 
 export interface WorktreeItem {
   repoId: RepositoryId;
@@ -63,15 +64,15 @@ export class WorktreeService {
       `${path.basename(entry.identity.rootPath)}-worktree`,
     );
     const targetPath = await vscode.window.showInputBox({
-      title: 'New Worktree',
-      prompt: 'Target directory (absolute path). It must not exist or must be empty.',
+      title: t('New Worktree'),
+      prompt: t('Target directory (absolute path). It must not exist or must be empty.'),
       value: suggested,
       ignoreFocusOut: true,
       validateInput: (value) => {
         const trimmed = value.trim();
-        if (!trimmed) return 'Path is required';
-        if (!path.isAbsolute(trimmed)) return 'Use an absolute path';
-        if (path.resolve(trimmed) === entry.identity.rootPath) return 'The worktree cannot be the repository itself';
+        if (!trimmed) return t('Path is required');
+        if (!path.isAbsolute(trimmed)) return t('Use an absolute path');
+        if (path.resolve(trimmed) === entry.identity.rootPath) return t('The worktree cannot be the repository itself');
         return undefined;
       },
     });
@@ -87,21 +88,21 @@ export class WorktreeService {
       .filter((name) => !checkedOut.has(name));
 
     const options: { label: string; description?: string; value: { kind: 'existing'; branch: string } | { kind: 'new' } | { kind: 'detach' } }[] = [
-      { label: 'Create new branch…', value: { kind: 'new' } },
+      { label: t('Create new branch…'), value: { kind: 'new' } },
       ...localBranches.map((name) => ({
         label: name.replace(/^refs\/heads\//, ''),
-        description: 'Check out existing branch',
+        description: t('Check out existing branch'),
         value: { kind: 'existing' as const, branch: name.replace(/^refs\/heads\//, '') },
       })),
-      { label: 'Detached HEAD at current HEAD', value: { kind: 'detach' } },
+      { label: t('Detached HEAD at current HEAD'), value: { kind: 'detach' } },
     ];
-    const picked = await vscode.window.showQuickPick(options, { placeHolder: 'Branch for the new worktree' });
+    const picked = await vscode.window.showQuickPick(options, { placeHolder: t('Branch for the new worktree') });
     if (!picked) return;
 
     let addOptions: { branch?: string; startPoint?: string; createBranch?: boolean };
     if (picked.value.kind === 'new') {
       const branchName = await vscode.window.showInputBox({
-        title: 'New branch name',
+        title: t('New branch name'),
         ignoreFocusOut: true,
         validateInput: async (value) =>
           (await entry.git.isValidBranchName(value.trim())) ? undefined : 'Invalid branch name',
@@ -115,25 +116,25 @@ export class WorktreeService {
     }
 
     const summary = addOptions.createBranch
-      ? `Create worktree at ${resolvedPath} with new branch '${addOptions.branch}'?`
+      ? t("Create worktree at {0} with new branch '{1}'?", resolvedPath, addOptions.branch ?? '')
       : addOptions.branch
-        ? `Create worktree at ${resolvedPath} checking out '${addOptions.branch}'?`
-        : `Create worktree at ${resolvedPath} at detached HEAD?`;
-    const confirmation = await vscode.window.showWarningMessage(summary, { modal: true }, 'Create');
-    if (confirmation !== 'Create') return;
+        ? t("Create worktree at {0} checking out '{1}'?", resolvedPath, addOptions.branch)
+        : t('Create worktree at {0} at detached HEAD?', resolvedPath);
+    const confirmation = await vscode.window.showWarningMessage(summary, { modal: true }, t('Create'));
+    if (confirmation !== t('Create')) return;
 
     try {
       await entry.git.worktreeAdd(resolvedPath, addOptions);
     } catch (error) {
-      this.fail('Create worktree failed', error);
+      this.fail(t('Create worktree failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
     const action = await vscode.window.showInformationMessage(
-      `Worktree created at ${resolvedPath}.`,
-      'Open in New Window',
+      t('Worktree created at {0}.', resolvedPath),
+      t('Open in New Window'),
     );
-    if (action === 'Open in New Window') {
+    if (action === t('Open in New Window')) {
       await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(resolvedPath), {
         forceNewWindow: true,
       });
@@ -147,20 +148,20 @@ export class WorktreeService {
     const prunable = worktrees.filter((worktree) => worktree.prunable).length;
     const confirmation = await vscode.window.showWarningMessage(
       prunable > 0
-        ? `Prune ${prunable} stale worktree record(s)? Missing directories are not restored.`
-        : 'No prunable worktrees were reported. Run `git worktree prune` anyway? It only removes stale metadata.',
+        ? t('Prune {0} stale worktree record(s)? Missing directories are not restored.', prunable)
+        : t('No prunable worktrees were reported. Run `git worktree prune` anyway? It only removes stale metadata.'),
       { modal: true },
-      'Prune',
+      t('Prune'),
     );
-    if (confirmation !== 'Prune') return;
+    if (confirmation !== t('Prune')) return;
     try {
       await entry.git.worktreePrune();
     } catch (error) {
-      this.fail('Prune worktrees failed', error);
+      this.fail(t('Prune worktrees failed'), error);
       return;
     }
     await this.refresh.refresh(entry.identity.repoId);
-    vscode.window.setStatusBarMessage('Worktree metadata pruned', 3000);
+    vscode.window.setStatusBarMessage(t('Worktree metadata pruned'), 3000);
   }
 
   async lock(target?: WorktreeTarget): Promise<void> {
@@ -170,23 +171,23 @@ export class WorktreeService {
     const entry = this.registry.get(repoId);
     if (!entry) return;
     if (worktree.locked) {
-      void vscode.window.showInformationMessage('This worktree is already locked.');
+      void vscode.window.showInformationMessage(t('This worktree is already locked.'));
       return;
     }
     const reason = await vscode.window.showInputBox({
-      title: `Lock worktree ${worktree.path}`,
-      prompt: 'Optional lock reason',
+      title: t('Lock worktree {0}', worktree.path),
+      prompt: t('Optional lock reason'),
       ignoreFocusOut: true,
     });
     if (reason === undefined) return;
     try {
       await entry.git.worktreeLock(worktree.path, reason.trim() || undefined);
     } catch (error) {
-      this.fail('Lock worktree failed', error);
+      this.fail(t('Lock worktree failed'), error);
       return;
     }
     await this.refresh.refresh(repoId);
-    vscode.window.setStatusBarMessage('Worktree locked', 3000);
+    vscode.window.setStatusBarMessage(t('Worktree locked'), 3000);
   }
 
   async unlock(target?: WorktreeTarget): Promise<void> {
@@ -196,20 +197,21 @@ export class WorktreeService {
     const entry = this.registry.get(repoId);
     if (!entry) return;
     if (!worktree.locked) {
-      void vscode.window.showInformationMessage('This worktree is not locked.');
+      void vscode.window.showInformationMessage(t('This worktree is not locked.'));
       return;
     }
     try {
       await entry.git.worktreeUnlock(worktree.path);
     } catch (error) {
-      this.fail('Unlock worktree failed', error);
+      this.fail(t('Unlock worktree failed'), error);
       return;
     }
     await this.refresh.refresh(repoId);
-    vscode.window.setStatusBarMessage('Worktree unlocked', 3000);
+    vscode.window.setStatusBarMessage(t('Worktree unlocked'), 3000);
   }
 
-  async open(target?: WorktreeTarget): Promise<void> {    const resolved = await this.resolveTarget(target);
+  async open(target?: WorktreeTarget): Promise<void> {
+    const resolved = await this.resolveTarget(target);
     if (!resolved) return;
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(resolved.worktree.path), {
       forceNewWindow: true,
@@ -221,15 +223,15 @@ export class WorktreeService {
     if (!resolved) return;
     const { repoId, worktree } = resolved;
     if (worktree.main) {
-      void vscode.window.showErrorMessage('The main worktree cannot be removed.');
+      void vscode.window.showErrorMessage(t('The main worktree cannot be removed.'));
       return;
     }
     if (worktree.locked) {
-      void vscode.window.showErrorMessage('This worktree is locked. Unlock it with Git before removing it.');
+      void vscode.window.showErrorMessage(t('This worktree is locked. Unlock it with Git before removing it.'));
       return;
     }
     if (this.isOpenInWorkspace(worktree.path)) {
-      void vscode.window.showErrorMessage('This worktree is open in the current VS Code window. Close it first.');
+      void vscode.window.showErrorMessage(t('This worktree is open in the current VS Code window. Close it first.'));
       return;
     }
 
@@ -240,30 +242,30 @@ export class WorktreeService {
       const changes = status.changes.length;
       if (changes > 0) {
         void vscode.window.showErrorMessage(
-          `Worktree at ${worktree.path} has ${changes} uncommitted or untracked change(s). Clean it before removing.`,
+          t('Worktree at {0} has {1} uncommitted or untracked change(s). Clean it before removing.', worktree.path, changes),
         );
         return;
       }
     } catch (error) {
-      this.fail('Cannot inspect worktree', error);
+      this.fail(t('Cannot inspect worktree'), error);
       return;
     }
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Remove worktree at ${worktree.path}? Its directory will be deleted.`,
+      t('Remove worktree at {0}? Its directory will be deleted.', worktree.path),
       { modal: true },
-      'Remove',
+      t('Remove'),
     );
-    if (confirmation !== 'Remove') return;
+    if (confirmation !== t('Remove')) return;
 
     try {
       await entry.git.worktreeRemove(worktree.path, false);
     } catch (error) {
-      this.fail('Remove worktree failed', error);
+      this.fail(t('Remove worktree failed'), error);
       return;
     }
     await this.refresh.refresh(repoId);
-    vscode.window.setStatusBarMessage('Worktree removed', 3000);
+    vscode.window.setStatusBarMessage(t('Worktree removed'), 3000);
   }
 
   private isOpenInWorkspace(worktreePath: string): boolean {
@@ -278,7 +280,7 @@ export class WorktreeService {
     if (target) {
       const worktree = (await this.list(target.repoId)).find((item) => item.path === target.path);
       if (!worktree) {
-        void vscode.window.showErrorMessage('This worktree no longer exists. Refresh and try again.');
+        void vscode.window.showErrorMessage(t('This worktree no longer exists. Refresh and try again.'));
         return undefined;
       }
       return { repoId: target.repoId, worktree };
@@ -286,17 +288,17 @@ export class WorktreeService {
     const all: WorktreeItem[] = [];
     for (const entry of this.registry.all()) all.push(...(await this.list(entry.identity.repoId)));
     if (all.length === 0) {
-      void vscode.window.showInformationMessage('No worktrees found.');
+      void vscode.window.showInformationMessage(t('No worktrees found.'));
       return undefined;
     }
     const picked = await vscode.window.showQuickPick(
       all.map((worktree) => ({
         label: worktree.branch ?? worktree.path,
         description: worktree.path,
-        detail: worktree.main ? 'main worktree' : worktree.detached ? 'detached HEAD' : 'linked worktree',
+        detail: worktree.main ? t('main worktree') : worktree.detached ? t('detached HEAD') : t('linked worktree'),
         worktree,
       })),
-      { placeHolder: 'Select worktree' },
+      { placeHolder: t('Select worktree') },
     );
     return picked ? { repoId: picked.worktree.repoId, worktree: picked.worktree } : undefined;
   }
@@ -304,6 +306,6 @@ export class WorktreeService {
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
     const message = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`${title}: ${message}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, message));
   }
 }
