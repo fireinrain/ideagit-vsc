@@ -233,6 +233,7 @@
   gap: 4px;
   padding: 6px 8px;
   border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
+  container-type: inline-size;
 }
 
 #commit-message {
@@ -259,12 +260,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .staged-count {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 11px;
   opacity: 0.75;
+  white-space: nowrap;
 }
 
 .amend-label {
@@ -274,6 +280,28 @@
   font-size: 11px;
   white-space: nowrap;
   cursor: pointer;
+  flex: 0 0 auto;
+}
+
+/* Progressive label shortening: never wrap and never show an ellipsis. */
+.label-short {
+  display: none;
+}
+
+@container (max-width: 340px) {
+  .staged-count {
+    display: none;
+  }
+}
+
+@container (max-width: 320px) {
+  .label-full {
+    display: none;
+  }
+
+  .label-short {
+    display: inline;
+  }
 }
 
 .amend-label input[type='checkbox'] {

@@ -33,6 +33,7 @@ const diffPreview = required<HTMLDivElement>('diff-preview');
 const openDiffButton = required<HTMLButtonElement>('open-diff');
 const commitMessage = required<HTMLTextAreaElement>('commit-message');
 const commitButton = required<HTMLButtonElement>('commit-button');
+const commitButtonLabel = required('commit-button-label');
 const amendCheckbox = required<HTMLInputElement>('amend-checkbox');
 const signoffCheckbox = required<HTMLInputElement>('signoff-checkbox');
 const commitPushButton = required<HTMLButtonElement>('commit-push-button');
@@ -204,7 +205,7 @@ function updateCommitButton(): void {
   const canCommit = hasContent && commitMessage.value.trim().length > 0 && !committing;
   commitButton.disabled = !canCommit;
   commitPushButton.disabled = !canCommit;
-  commitButton.textContent = amendCheckbox.checked ? 'Amend' : 'Commit';
+  commitButtonLabel.textContent = amendCheckbox.checked ? 'Amend' : 'Commit';
   stagedCountLabel.textContent = stagedCount > 0 ? `${stagedCount} staged` : 'Nothing staged';
 }
 
