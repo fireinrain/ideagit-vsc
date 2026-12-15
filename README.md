@@ -74,8 +74,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   to Continue / Skip / Abort. No automatic stash.
 - Shelves view: save selected tracked changes as a plugin-managed patch
   (never a Git stash), preview or apply a whole shelf or a single file from it
-  to a chosen changelist (always kept), and delete. Shelf data lives in the
-  extension's global storage - not in your repository.
+  to a chosen changelist (always kept), export it as a .patch file, and delete.
+  Shelf data lives in the extension's global storage - not in your repository.
 - Changelists view: create / rename / delete / set active changelists and move
   changed files between them. This is plugin metadata only - it never runs
   `git add` or changes the index. Assignments persist in `workspaceState` and

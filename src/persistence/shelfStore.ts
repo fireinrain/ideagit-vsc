@@ -126,3 +126,14 @@ export class ShelfStore {
 export function shelfRepoKey(repoId: string): string {
   return createHash('sha256').update(repoId).digest('hex').slice(0, 16);
 }
+
+/** Safe .patch file name derived from a shelf title and a timestamp. */
+export function shelfPatchFileName(title: string, timestamp: number): string {
+  const safe =
+    title
+      .replace(/[^a-zA-Z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'shelf';
+  const date = new Date(timestamp).toISOString().replace(/[:.]/g, '-');
+  return `${safe}-${date}.patch`;
+}

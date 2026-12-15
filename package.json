@@ -417,6 +417,15 @@
         }
       },
       {
+        "command": "ideagit.shelf.exportPatch",
+        "title": "Export Shelf as Patch",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
+        }
+      },
+      {
         "command": "ideagit.shelf.refresh",
         "title": "Refresh Shelves",
         "category": "IdeaGit",
@@ -776,9 +785,14 @@
           "group": "inline@3"
         },
         {
-          "command": "ideagit.shelf.delete",
+          "command": "ideagit.shelf.exportPatch",
           "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
           "group": "inline@4"
+        },
+        {
+          "command": "ideagit.shelf.delete",
+          "when": "view == ideagit.shelves && viewItem == ideagit.shelf",
+          "group": "inline@5"
         },
         {
           "command": "ideagit.branch.checkout",

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { ShelfStore, shelfRepoKey } from '../../src/persistence/shelfStore';
+import { ShelfStore, shelfPatchFileName, shelfRepoKey } from '../../src/persistence/shelfStore';
 
 const dirs: string[] = [];
 
@@ -87,5 +87,14 @@ describe('ShelfStore', () => {
     expect(key).toMatch(/^[0-9a-f]{16}$/);
     expect(shelfRepoKey('/path/a:/path/b')).toBe(key);
     expect(shelfRepoKey('/path/a:/path/c')).not.toBe(key);
+  });
+
+  it('builds safe patch file names', () => {
+    const timestamp = Date.UTC(2026, 11, 12, 10, 30, 0);
+    expect(shelfPatchFileName('My Shelf / fix: things', timestamp)).toBe(
+      'My-Shelf-fix-things-2026-12-12T10-30-00-000Z.patch',
+    );
+    expect(shelfPatchFileName('///', timestamp)).toBe('shelf-2026-12-12T10-30-00-000Z.patch');
+    expect(shelfPatchFileName('x'.repeat(200), timestamp).length).toBeLessThan(110);
   });
 });

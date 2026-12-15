@@ -280,6 +280,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.shelf.applyFile', (node?: ShelfNode) =>
       shelfService.applyFile(node?.shelf),
     ),
+    vscode.commands.registerCommand('ideagit.shelf.exportPatch', (node?: ShelfNode) =>
+      shelfService.exportPatch(node?.shelf),
+    ),
     vscode.commands.registerCommand('ideagit.shelf.refresh', () => shelfTree.refresh()),
     vscode.commands.registerCommand('ideagit.branch.create', () => branchService.create()),
     vscode.commands.registerCommand('ideagit.branch.checkout', (node?: BranchNode) =>

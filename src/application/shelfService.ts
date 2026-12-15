@@ -3,7 +3,7 @@ import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry } from './repositoryRegistry';
 import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
-import { ShelfStore, type ShelfEntry } from '../persistence/shelfStore';
+import { ShelfStore, shelfPatchFileName, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
 import type { ChangelistService } from './changelistService';
 import type { ChangelistRecord } from '../domain/changelist/changelistState';
@@ -157,8 +157,49 @@ export class ShelfService implements vscode.Disposable {
     );
   }
 
-  async preview(entry?: ShelfEntry): Promise<void> {
+  /** Exports a shelf (or one file of it) as a .patch file. */
+  async exportPatch(entry?: ShelfEntry): Promise<void> {
     const shelf = await this.pickShelf(entry);
+    if (!shelf) return;
+    const files = splitPatchByFile(await this.store.readPatch(shelf));
+    if (files.length === 0) {
+      void vscode.window.showInformationMessage('This shelf contains no applicable file changes.');
+      return;
+    }
+
+    let content: string;
+    if (files.length === 1) {
+      content = (files[0] as NamedFilePatch).patch;
+    } else {
+      const picked = await vscode.window.showQuickPick(
+        [
+          {
+            label: 'All files',
+            description: `${files.length} files`,
+            patch: files.map((file) => file.patch).join(''),
+          },
+          ...files.map((file) => ({ label: file.path, description: 'single file', patch: file.patch })),
+        ],
+        { placeHolder: `Export from shelf '${shelf.title}'` },
+      );
+      if (!picked) return;
+      content = picked.patch;
+    }
+
+    const fileName = shelfPatchFileName(shelf.title, Date.now());
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    const options: vscode.SaveDialogOptions = {
+      filters: { 'Patch file': ['patch', 'diff'] },
+      saveLabel: 'Export Patch',
+      ...(folder ? { defaultUri: vscode.Uri.joinPath(folder.uri, fileName) } : {}),
+    };
+    const target = await vscode.window.showSaveDialog(options);
+    if (!target) return;
+    await vscode.workspace.fs.writeFile(target, Buffer.from(content, 'utf8'));
+    void vscode.window.showInformationMessage(`Shelf exported to ${target.fsPath}`);
+  }
+
+  async preview(entry?: ShelfEntry): Promise<void> {    const shelf = await this.pickShelf(entry);
     if (!shelf) return;
     const file = await this.pickShelfFile(shelf);
     if (!file) return;
