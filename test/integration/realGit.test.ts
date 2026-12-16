@@ -1100,8 +1100,7 @@ describe('GitRepository (CLI port)', () => {
     expect(remaining).toContain('+line 4 changed');
     expect(remaining).not.toContain('+line 2 changed');
   });
-  it('stashes only the selected paths', async () => {
-    const repo = fixture();
+  it('stashes only the selected paths', async () => {    const repo = fixture();
     repo.write('a.txt', 'a\n');
     repo.write('b.txt', 'b\n');
     repo.commit('base');
@@ -1161,6 +1160,22 @@ describe('GitRepository (CLI port)', () => {
       if (originalNoSystem === undefined) delete process.env.GIT_CONFIG_NOSYSTEM;
       else process.env.GIT_CONFIG_NOSYSTEM = originalNoSystem;
     }
+  });
+  it('reads stash files and patch', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a\n');
+    repo.commit('base');
+    repo.write('a.txt', 'a changed\n');
+    repo.write('b.txt', 'new\n');
+
+    const git = await cliRepository(repo);
+    await git.stashCreate('inspect me', false);
+    const selector = (await git.stashList())[0]?.selector as string;
+
+    const files = await git.stashFiles(selector);
+    expect(files.map((file) => file.path)).toContain('a.txt');
+    const patch = await git.stashPatch(selector);
+    expect(patch).toContain('+a changed');
   });
 });
 

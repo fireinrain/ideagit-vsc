@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import type { RepositoryRegistry } from '../application/repositoryRegistry';
 import type { RefreshCoordinator } from '../application/refreshCoordinator';
 import type { StashEntry, StashService } from '../application/stashService';
+import type { FileChangeEntry } from '../domain/commit/commit';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { Logger } from '../common/logger';
 
@@ -11,12 +12,25 @@ export class StashNode extends vscode.TreeItem {
     readonly stash: StashEntry,
     iconPath: { light: vscode.Uri; dark: vscode.Uri },
   ) {
-    super(stash.selector, vscode.TreeItemCollapsibleState.None);
+    super(stash.selector, vscode.TreeItemCollapsibleState.Collapsed);
     this.description = stash.message;
     this.tooltip = [stash.selector, stash.message, stash.date]
       .filter((line): line is string => Boolean(line))
       .join('\n');
     this.contextValue = 'ideagit.stash';
+    this.iconPath = iconPath;
+  }
+}
+
+export class StashFileNode extends vscode.TreeItem {
+  constructor(
+    readonly change: FileChangeEntry,
+    iconPath: { light: vscode.Uri; dark: vscode.Uri },
+  ) {
+    super(change.path, vscode.TreeItemCollapsibleState.None);
+    this.description = change.status;
+    this.tooltip = change.originalPath ? `${change.originalPath} → ${change.path}` : change.path;
+    this.contextValue = 'ideagit.stashFile';
     this.iconPath = iconPath;
   }
 }
@@ -67,6 +81,7 @@ export class StashTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
 
   async getChildren(element?: vscode.TreeItem): Promise<vscode.TreeItem[]> {
     if (element instanceof StashRepositoryNode) return this.stashNodes(element.repoId);
+    if (element instanceof StashNode) return this.fileNodes(element.stash);
     if (element) return [];
     const repos = this.registry.all();
     if (repos.length > 1) {
@@ -80,6 +95,16 @@ export class StashTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
       );
     }
     return this.stashNodes(repos[0]?.identity.repoId);
+  }
+
+  private async fileNodes(stash: StashEntry): Promise<StashFileNode[]> {
+    try {
+      const files = await this.stashService.files(stash.repoId, stash.selector);
+      return files.map((change) => new StashFileNode(change, this.icon('diff')));
+    } catch (error) {
+      this.logger.error(`Failed to read stash ${stash.selector}`, error);
+      return [];
+    }
   }
 
   getTreeItem(element: vscode.TreeItem): vscode.TreeItem {

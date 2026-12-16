@@ -6,6 +6,7 @@ import type { Logger } from '../common/logger';
 import { stashIndex } from '../git/parsers/stashList';
 import { pickRepository } from './repositoryPicker';
 import { summarizeConflictPaths } from '../domain/operation/conflictNavigation';
+import type { FileChangeEntry } from '../domain/commit/commit';
 import { t } from '../common/i18n';
 
 export interface StashEntry {
@@ -107,6 +108,26 @@ export class StashService {
 
   async apply(target?: StashTarget): Promise<void> {
     await this.applyOrPop(target, 'apply');
+  }
+
+  /** Files contained in a stash entry (for the tree children). */
+  async files(repoId: RepositoryId, selector: string): Promise<FileChangeEntry[]> {
+    const entry = this.registry.get(repoId);
+    if (!entry) return [];
+    return entry.git.stashFiles(selector);
+  }
+
+  /** Opens a stash patch in a read-only diff document. */
+  async preview(target?: StashTarget): Promise<void> {
+    const resolved = await this.resolveTarget(target);
+    if (!resolved) return;
+    const patch = await resolved.entry.git.stashPatch(resolved.stash.selector);
+    if (!patch.trim()) {
+      void vscode.window.showInformationMessage(t('This stash contains no textual changes.'));
+      return;
+    }
+    const document = await vscode.workspace.openTextDocument({ language: 'diff', content: patch });
+    await vscode.window.showTextDocument(document, { preview: true });
   }
 
   async pop(target?: StashTarget): Promise<void> {

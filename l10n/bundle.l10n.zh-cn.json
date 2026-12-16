@@ -506,5 +506,6 @@
   "Path copied": "已复制路径",
   "No file selected.": "未选择文件。",
   "Open File at Revision": "打开该修订版本的文件",
-  "Cannot open file at revision: {0}": "无法打开该修订版本的文件：{0}"
+  "Cannot open file at revision: {0}": "无法打开该修订版本的文件：{0}",
+  "This stash contains no textual changes.": "该贮藏没有文本变更。"
 }

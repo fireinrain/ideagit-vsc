@@ -264,6 +264,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       stashService.drop(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
     ),
     vscode.commands.registerCommand('ideagit.stash.refresh', () => stashTree.refresh()),
+    vscode.commands.registerCommand('ideagit.stash.preview', (node?: StashNode) =>
+      stashService.preview(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
+    ),
     vscode.commands.registerCommand('ideagit.worktree.create', () => worktreeService.create()),
     vscode.commands.registerCommand('ideagit.worktree.open', (node?: WorktreeNode) =>
       worktreeService.open(node ? { repoId: node.worktree.repoId, path: node.worktree.path } : undefined),

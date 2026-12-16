@@ -82,5 +82,6 @@
   "ideagit.command.openRepositoryFolder.title": "Open Folder",
   "ideagit.welcome.ideagit.repositories": "No Git repository found.\n[Initialize Repository](command:ideagit.initRepository)\n[Open Folder](command:ideagit.openRepositoryFolder)\n[Clone Repository](command:ideagit.cloneRepository)",
   "ideagit.command.cloneRepository.title": "Clone Repository",
-  "ideagit.command.openFilePage.title": "Open File on Remote"
+  "ideagit.command.openFilePage.title": "Open File on Remote",
+  "ideagit.command.stash.preview.title": "Preview Stash"
 }

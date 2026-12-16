@@ -561,6 +561,20 @@ export class GitRepository {
     return parseStashList(result.stdout);
   }
 
+  /** Files changed by a stash entry. */
+  async stashFiles(selector: string): Promise<FileChangeEntry[]> {
+    this.assertStashSelector(selector);
+    const result = await this.exec(['stash', 'show', '--name-status', '-z', selector]);
+    return parseNameStatusZ(result.stdout);
+  }
+
+  /** Full patch of a stash entry. */
+  async stashPatch(selector: string): Promise<string> {
+    this.assertStashSelector(selector);
+    const result = await this.exec(['stash', 'show', '-p', '--no-color', selector]);
+    return result.stdout.toString('utf8');
+  }
+
   async stashCreate(message: string, includeUntracked: boolean, paths?: readonly string[]): Promise<void> {
     if (paths && paths.length > 0 && !(await this.capabilities()).stashPathspec) {
       throw new Error('Stashing selected files requires Git 2.13 or newer.');
