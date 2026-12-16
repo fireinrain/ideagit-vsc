@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import * as path from 'node:path';
 import { promises as fs } from 'node:fs';
 import {
@@ -226,7 +227,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async selectRepository(repoId: RepositoryId): Promise<void> {
     const resolved = this.resolveRepoId(repoId);
     if (!resolved) {
-      this.send('error', { message: 'Unknown repository.' });
+      this.send('error', { message: t('Unknown repository.') });
       return;
     }
     this.selectedRepoId = resolved;
@@ -264,11 +265,11 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async sendChanges(): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) {
-      this.send('error', { message: 'No Git repository available.' });
+      this.send('error', { message: t('No Git repository available.') });
       return;
     }
     this.selectedRepoId = repoId;
-    this.setBusy(true, 'Loading changes…');
+    this.setBusy(true, t('Loading changes…'));
     try {
       const snapshot = await this.deps.changes.getChanges(repoId);
       if (!snapshot) return;
@@ -306,7 +307,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async preview(filePath: string, group: ChangeGroupId): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, 'Loading diff…');
+    this.setBusy(true, t('Loading diff…'));
     try {
       const diff = await this.deps.changes.getDiff(repoId, filePath, group);
       if (!diff) return;
@@ -330,7 +331,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async applyFileAction(filePath: string, group: ChangeGroupId, action: 'stage' | 'unstage'): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, action === 'stage' ? 'Staging file…' : 'Unstaging file…');
+    this.setBusy(true, action === 'stage' ? t('Staging file…') : t('Unstaging file…'));
     try {
       const changed =
         action === 'stage'
@@ -353,16 +354,16 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     if (!repoId) return;
     if (options.amend) {
       const answer = await vscode.window.showWarningMessage(
-        "Amend the last commit? Its hash will change; already pushed history would need a force push.",
+        t('Amend the last commit? Its hash will change; already pushed history would need a force push.'),
         { modal: true },
-        'Amend',
+        t('Amend'),
       );
-      if (answer !== 'Amend') {
-        this.send('commit.result', { success: false, error: 'Amend cancelled.' }, repoId);
+      if (answer !== t('Amend')) {
+        this.send('commit.result', { success: false, error: t('Amend cancelled.') }, repoId);
         return;
       }
     }
-    this.setBusy(true, options.amend ? 'Amending…' : 'Committing…');
+    this.setBusy(true, options.amend ? t('Amending…') : t('Committing…'));
     let committed = false;
     try {
       const snapshot = await this.deps.changes.getChanges(repoId);
@@ -381,7 +382,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
         );
         if (outside.length > 0) {
           const preview = outside.slice(0, 5).join(', ') + (outside.length > 5 ? ', …' : '');
-          const reason = `${outside.length} staged file(s) are outside '${list?.name ?? options.changelistId}': ${preview}. Unstage them first or choose All changelists.`;
+          const reason = t("{0} staged file(s) are outside '{1}': {2}. Unstage them first or choose All changelists.", outside.length, list?.name ?? options.changelistId, preview);
           this.send('commit.result', { success: false, error: reason }, repoId);
           void vscode.window.showErrorMessage(reason);
           return;
@@ -397,19 +398,19 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
       const failures = checks.filter((check) => check.severity === 'failure');
       if (failures.length > 0) {
         const summary = failures.map((failure) => failure.title).join('; ');
-        this.send('commit.result', { success: false, error: `Commit checks failed: ${summary}` }, repoId);
-        void vscode.window.showErrorMessage(`Commit blocked by checks: ${summary}`);
+        this.send('commit.result', { success: false, error: t('Commit checks failed: {0}', summary) }, repoId);
+        void vscode.window.showErrorMessage(t('Commit blocked by checks: {0}', summary));
         return;
       }
       const warnings = checks.filter((check) => check.severity === 'warning');
       if (warnings.length > 0) {
         const answer = await vscode.window.showWarningMessage(
-          `Commit checks reported warnings: ${warnings.map((warning) => warning.title).join('; ')}`,
+          t('Commit checks reported warnings: {0}', warnings.map((warning) => warning.title).join('; ')),
           { modal: true },
-          'Commit Anyway',
+          t('Commit Anyway'),
         );
-        if (answer !== 'Commit Anyway') {
-          this.send('commit.result', { success: false, error: 'Commit cancelled by checks.' }, repoId);
+        if (answer !== t('Commit Anyway')) {
+          this.send('commit.result', { success: false, error: t('Commit cancelled by checks.') }, repoId);
           return;
         }
       }
@@ -422,7 +423,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
       });
       this.send('commit.result', result.ok ? { success: true } : { success: false, error: result.error }, repoId);
       if (!result.ok) {
-        void vscode.window.showErrorMessage(`Commit failed: ${result.error}`);
+        void vscode.window.showErrorMessage(t('Commit failed: {0}', result.error));
         return;
       }
       committed = true;
@@ -440,16 +441,16 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async showMessageHistory(): Promise<void> {
     const history = this.deps.messageStore.list();
     if (history.length === 0) {
-      void vscode.window.showInformationMessage('No recent commit messages.');
+      void vscode.window.showInformationMessage(t('No recent commit messages.'));
       return;
     }
     const picked = await vscode.window.showQuickPick(
       history.map((message) => ({
         label: message.split('\n')[0] ?? '',
-        description: message.includes('\n') ? 'multi-line' : undefined,
+        description: message.includes('\n') ? t('multi-line') : undefined,
         message,
       })),
-      { placeHolder: 'Recent commit messages', matchOnDescription: true },
+      { placeHolder: t('Recent commit messages'), matchOnDescription: true },
     );
     if (!picked) return;
     this.send('commit.message', { message: picked.message, source: 'history' }, this.selectedRepoId);
@@ -482,7 +483,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     if (!entry) return;
     const head = await entry.git.headCommit();
     if (!head) {
-      this.send('error', { message: 'Nothing to amend: the repository has no commits.' }, repoId);
+      this.send('error', { message: t('Nothing to amend: the repository has no commits.') }, repoId);
       return;
     }
     const commit = await entry.git.showCommit(head);
@@ -494,14 +495,14 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     if (!repoId) return;
     const label =
       group === 'untracked'
-        ? `Delete untracked file '${filePath}'? This cannot be undone.`
+        ? t("Delete untracked file '{0}'? This cannot be undone.", filePath)
         : group === 'staged'
-          ? `Discard all changes (staged and unstaged) in '${filePath}'? This cannot be undone.`
-          : `Discard working tree changes in '${filePath}'? This cannot be undone.`;
-    const answer = await vscode.window.showWarningMessage(label, { modal: true }, 'Discard');
-    if (answer !== 'Discard') return;
+          ? t("Discard all changes (staged and unstaged) in '{0}'? This cannot be undone.", filePath)
+          : t("Discard working tree changes in '{0}'? This cannot be undone.", filePath);
+    const answer = await vscode.window.showWarningMessage(label, { modal: true }, t('Discard'));
+    if (answer !== t('Discard')) return;
 
-    this.setBusy(true, 'Discarding changes…');
+    this.setBusy(true, t('Discarding changes…'));
     try {
       const changed = await this.deps.changes.discardFile(repoId, filePath, group);
       if (!changed) return;
@@ -517,7 +518,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   private async applyHunk(filePath: string, group: ChangeGroupId, hunkIndex: number): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, group === 'staged' ? 'Unstaging hunk…' : 'Staging hunk…');
+    this.setBusy(true, group === 'staged' ? t('Unstaging hunk…') : t('Staging hunk…'));
     try {
       const changed = await this.deps.changes.applyHunk(repoId, filePath, group, hunkIndex);
       if (!changed) return;
@@ -538,7 +539,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     const repoId = this.resolveRepoId();
     if (!repoId) return;
     if (group !== 'conflicted') {
-      this.send('error', { message: 'Only conflicted files can be resolved this way.' }, repoId);
+      this.send('error', { message: t('Only conflicted files can be resolved this way.') }, repoId);
       return;
     }
 
@@ -546,10 +547,10 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     if (requestedSide === 'ask') {
       const picked = await vscode.window.showQuickPick(
         [
-          { label: 'Take current (stage 2 / ours)', value: 'ours' as const },
-          { label: 'Take incoming (stage 3 / theirs)', value: 'theirs' as const },
+          { label: t('Take current (stage 2 / ours)'), value: 'ours' as const },
+          { label: t('Take incoming (stage 3 / theirs)'), value: 'theirs' as const },
         ],
-        { placeHolder: `Resolve '${filePath}' by taking one side` },
+        { placeHolder: t("Resolve '{0}' by taking one side", filePath) },
       );
       if (!picked) return;
       side = picked.value;
@@ -560,20 +561,20 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     const context =
       operation.kind === 'rebase'
         ? side === 'ours'
-          ? 'the branch being rebased onto'
-          : 'the commit being replayed'
+          ? t('the branch being rebased onto')
+          : t('the commit being replayed')
         : side === 'ours'
-          ? 'the current branch'
-          : 'the incoming branch';
+          ? t('the current branch')
+          : t('the incoming branch');
     const stage = side === 'ours' ? 2 : 3;
     const answer = await vscode.window.showWarningMessage(
-      `Take stage ${stage} (${side}) - ${context} - for '${filePath}'? The other side and the conflict markers are discarded.`,
+      t("Take stage {0} ({1}) - {2} - for '{3}'? The other side and the conflict markers are discarded.", stage, side, context, filePath),
       { modal: true },
-      'Take Side',
+      t('Take Side'),
     );
-    if (answer !== 'Take Side') return;
+    if (answer !== t('Take Side')) return;
 
-    this.setBusy(true, 'Resolving conflict…');
+    this.setBusy(true, t('Resolving conflict…'));
     try {
       const resolved = await this.deps.changes.takeConflictSide(repoId, filePath, side);
       if (!resolved) return;
@@ -594,7 +595,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
   ): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, group === 'staged' ? 'Unstaging lines…' : 'Staging lines…');
+    this.setBusy(true, group === 'staged' ? t('Unstaging lines…') : t('Staging lines…'));
     try {
       const changed = await this.deps.changes.applyHunkLines(repoId, filePath, group, hunkIndex, lines);
       if (!changed) return;
@@ -611,10 +612,10 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     const repoId = this.resolveRepoId();
     if (!repoId) return;
     if (group !== 'conflicted') {
-      this.send('error', { message: 'Only conflicted files can be marked resolved.' }, repoId);
+      this.send('error', { message: t('Only conflicted files can be marked resolved.') }, repoId);
       return;
     }
-    this.setBusy(true, 'Marking resolved…');
+    this.setBusy(true, t('Marking resolved…'));
     try {
       const resolved = await this.deps.changes.markResolved(repoId, filePath);
       if (!resolved) return;
@@ -634,14 +635,14 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     const snapshot = await this.deps.changes.getChanges(repoId);
     const conflicts = snapshot?.groups.conflicted ?? [];
     if (conflicts.length === 0) {
-      void vscode.window.showInformationMessage('No merge conflicts in this repository.');
+      void vscode.window.showInformationMessage(t('No merge conflicts in this repository.'));
       return;
     }
     const index = nextConflictIndex(this.conflictCursor.get(repoId) ?? -1, conflicts.length, direction);
     this.conflictCursor.set(repoId, index);
     const item = conflicts[index];
     if (!item) return;
-    vscode.window.setStatusBarMessage(`Conflict ${index + 1}/${conflicts.length}: ${item.path}`, 5000);
+    vscode.window.setStatusBarMessage(t('Conflict {0}/{1}: {2}', index + 1, conflicts.length, item.path), 5000);
     await this.openMergeEditor(item.path, 'conflicted');
   }
 
@@ -658,12 +659,12 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     const entry = this.deps.registry.get(repoId);
     if (!entry) return;
     if (group !== 'conflicted') {
-      this.send('error', { message: 'Only conflicted files can be opened in the merge editor.' }, repoId);
+      this.send('error', { message: t('Only conflicted files can be opened in the merge editor.') }, repoId);
       return;
     }
     const stages = await this.deps.changes.getConflictStages(repoId, filePath);
     if (!stages) {
-      this.send('error', { message: 'File is not a conflicted change.' }, repoId);
+      this.send('error', { message: t('File is not a conflicted change.') }, repoId);
       return;
     }
     const rootUri = vscode.Uri.file(entry.identity.rootPath);
@@ -675,14 +676,14 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
       // Internal workbench command; verified against VS Code 1.149.0.
       await vscode.commands.executeCommand('_open.mergeEditor', {
         base: baseUri,
-        input1: { uri: oursUri, title: 'Current (ours)' },
-        input2: { uri: theirsUri, title: 'Incoming (theirs)' },
+        input1: { uri: oursUri, title: t('Current (ours)') },
+        input2: { uri: theirsUri, title: t('Incoming (theirs)') },
         output: outputUri,
       });
     } catch (error) {
       this.deps.logger.error('Failed to open the merge editor', error);
       void vscode.window.showErrorMessage(
-        'Could not open the VS Code merge editor. Open the conflicted file manually and resolve it.',
+        t('Could not open the VS Code merge editor. Open the conflicted file manually and resolve it.'),
       );
     }
   }
@@ -691,7 +692,7 @@ export class CommitViewProvider implements vscode.WebviewViewProvider, vscode.Di
     if (!repoId) return;
     const sides = await this.deps.changes.resolveDiff(repoId, filePath, group);
     if (!sides) {
-      this.send('error', { message: 'File is not part of the selected change group.' }, repoId);
+      this.send('error', { message: t('File is not part of the selected change group.') }, repoId);
       return;
     }
     await vscode.commands.executeCommand(
