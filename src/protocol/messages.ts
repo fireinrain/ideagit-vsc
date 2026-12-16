@@ -55,6 +55,11 @@ export interface CommitStrings {
   historyTitle: string;
 }
 
+export interface MessagePartDto {
+  text: string;
+  url?: string;
+}
+
 export interface RepoListItem {
   repoId: string;
   label: string;
@@ -139,6 +144,7 @@ export type WebviewToHost =
   | Envelope<'file.select', { hash: string; parentHash: string; path: string }>
   | Envelope<'diff.open', { hash: string; parentHash: string; path: string }>
   | Envelope<'layout.save', { panes: Record<string, number> }>
+  | Envelope<'open.external', { url: string }>
   | Envelope<'refresh', Record<string, never>>;
 
 // ---------------------------------------------------------------------------
@@ -158,6 +164,8 @@ export type HostToWebview =
   | Envelope<'commit.details', {
       hash: string;
       message: string;
+      /** Message split into text and issue-link parts (optional). */
+      messageParts?: MessagePartDto[];
       authorName: string;
       authorEmail?: string;
       authorDate: number;
@@ -209,6 +217,11 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
       const panes = sanitizeLayout(payload['panes']);
       if (!panes) return undefined;
       return { ...base, type, payload: { panes } };
+    }
+    case 'open.external': {
+      const url = readString(payload['url'], 2000);
+      if (!url || !/^https?:\/\//i.test(url)) return undefined;
+      return { ...base, type, payload: { url } };
     }
     case 'commit.select': {
       const hash = readHash(payload['hash']);

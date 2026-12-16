@@ -692,11 +692,40 @@ function selectCommit(commit: CommitListEntry): void {
   });
 }
 
+function renderMessageParts(
+  container: HTMLElement,
+  message: string,
+  parts?: { text: string; url?: string }[],
+): void {
+  container.replaceChildren();
+  for (const part of parts ?? [{ text: message }]) {
+    if (!part.url) {
+      container.append(document.createTextNode(part.text));
+      continue;
+    }
+    const link = document.createElement('a');
+    link.textContent = part.text;
+    link.href = '#';
+    link.title = part.url;
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      vscode.postMessage({
+        v: PROTOCOL_VERSION,
+        requestId: nextId(),
+        type: 'open.external',
+        payload: { url: part.url },
+      });
+    });
+    container.append(link);
+  }
+}
+
 function renderDetails(payload: Extract<HostToWebview, { type: 'commit.details' }>['payload']): void {
   state.selectedHash = payload.hash;
   state.selectedParent = payload.parentHash;
   state.files = payload.files;
-  detailsMessage.textContent = payload.message;
+  detailsMessage.replaceChildren();
+  renderMessageParts(detailsMessage, payload.message, payload.messageParts);
   const meta = [
     payload.hash,
     payload.authorName + (payload.authorEmail ? ` <${payload.authorEmail}>` : ''),

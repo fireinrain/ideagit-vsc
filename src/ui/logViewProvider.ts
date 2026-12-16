@@ -24,6 +24,7 @@ import type { RepositorySnapshot } from '../domain/repository/repositorySnapshot
 import { emptyDocumentUri } from './emptyContentProvider';
 import { gitBlobUri } from './gitBlobContentProvider';
 import { logStrings, renderLogHtml } from './logHtml';
+import { issueMessageParts } from '../application/issueLinks';
 import type { LayoutStore } from '../persistence/layoutStore';
 
 export interface LogViewDeps {
@@ -175,6 +176,9 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         case 'layout.save':
           await this.deps.layout.save('log', message.payload.panes);
           break;
+        case 'open.external':
+          await vscode.env.openExternal(vscode.Uri.parse(message.payload.url));
+          break;
       }
     } catch (error) {
       this.deps.logger.error('Webview request failed', error);
@@ -300,6 +304,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
         {
           hash: details.hash,
           message: details.message,
+          messageParts: issueMessageParts(details.message),
           authorName: details.authorName,
           authorDate: details.authorDate,
           parents: details.parents,

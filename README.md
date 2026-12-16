@@ -160,6 +160,8 @@ run `IdeaGit: Open Git Log`.
 | `ideagit.log.autoRefresh` | `true` | Reload the Log when HEAD changes |
 | `ideagit.git.executable` | `""` | Git executable; empty means `git` from `PATH` |
 | `ideagit.fetch.prune` | `false` | Prune deleted remote-tracking branches on fetch |
+| `ideagit.issue.pattern` | `""` | Regex matching issue keys in commit messages |
+| `ideagit.issue.urlTemplate` | `""` | URL template for issue links (`$1` = capture group) |
 
 ## Accessibility
 

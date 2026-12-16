@@ -355,6 +355,17 @@
   overflow: auto;
 }
 
+.commit-message a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.commit-message a:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
+}
+
 .commit-meta {
   padding: 0 10px 4px;
   font-size: 11px;

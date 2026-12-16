@@ -74,5 +74,7 @@
   "ideagit.config.ideagit.log.pageSize.description": "Git 日志每页加载的提交数量。",
   "ideagit.config.ideagit.log.autoRefresh.description": "当 HEAD 变化时刷新 Git 日志。文件级状态变化不会重新加载日志。",
   "ideagit.config.ideagit.git.executable.description": "可选的 Git 可执行文件路径。留空则使用 PATH 中的 git。",
-  "ideagit.config.ideagit.fetch.prune.description": "启用后，获取时同时清理远程已不存在的远程跟踪分支。"
+  "ideagit.config.ideagit.fetch.prune.description": "启用后，获取时同时清理远程已不存在的远程跟踪分支。",
+  "ideagit.config.ideagit.issue.pattern.description": "匹配提交消息中 issue 编号的正则表达式（例如 [A-Z]+-\\\\d+）。留空则禁用 issue 链接。",
+  "ideagit.config.ideagit.issue.urlTemplate.description": "issue 链接使用的 URL。$1、$2… 会被正则捕获组替换（$0 为整个匹配）。只会打开 http(s) 链接。"
 }
