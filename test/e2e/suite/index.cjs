@@ -11,6 +11,11 @@ exports.run = async function run() {
   assert.ok(extension.isActive, 'IdeaGit extension should activate');
 
   const commands = await vscode.commands.getCommands(true);
+  const declared = (extension.packageJSON.contributes?.commands ?? []).map((command) => command.command);
+  assert.ok(declared.length > 0, 'the manifest should declare commands');
+  const missing = declared.filter((id) => !commands.includes(id));
+  assert.deepStrictEqual(missing, [], `all declared commands must be registered (missing: ${missing.join(', ')})`);
+
   assert.ok(commands.includes('ideagit.openLog'), 'ideagit.openLog command should be registered');
   assert.ok(commands.includes('ideagit.openCommit'), 'ideagit.openCommit command should be registered');
   assert.ok(
