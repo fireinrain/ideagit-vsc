@@ -351,10 +351,46 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     ),
     vscode.commands.registerCommand('ideagit.openCommitPage', (repoId?: string, hash?: string) =>
       hostingService.openCommitPage(repoId as RepositoryId | undefined, hash),
+    ),
     vscode.commands.registerCommand('ideagit.openPullRequest', (node?: BranchNode) =>
       hostingService.openPullRequestPage(node?.repoId, node && node.ref.kind === 'branch' ? node.ref.shortName : undefined),
     ),
-    ),
+    vscode.commands.registerCommand('ideagit.initRepository', async () => {
+      const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd();
+      const name = await vscode.window.showInputBox({
+        title: t('Initialize Repository'),
+        prompt: t('Default branch name'),
+        value: 'main',
+        ignoreFocusOut: true,
+        validateInput: async (value) => {
+          const trimmed = value.trim();
+          if (!trimmed) return t('Branch name is required');
+          const check = await runner.run({ args: ['check-ref-format', '--branch', trimmed], cwd });
+          return check.exitCode === 0 ? undefined : t('Invalid branch name');
+        },
+      });
+      if (!name) return;
+      try {
+        if (await registry.initializeRepository(name.trim())) {
+          void vscode.window.showInformationMessage(t('Repository initialized.'));
+        }
+      } catch (error) {
+        logger.error('Initialize repository failed', error);
+        void vscode.window.showErrorMessage(
+          t('Initialize repository failed: {0}', error instanceof Error ? error.message : String(error)),
+        );
+      }
+    }),
+    vscode.commands.registerCommand('ideagit.openRepositoryFolder', async () => {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectFolders: true,
+        canSelectFiles: false,
+        canSelectMany: false,
+        openLabel: t('Open Folder'),
+      });
+      const folder = picked?.[0];
+      if (folder) await vscode.commands.executeCommand('vscode.openFolder', folder);
+    }),
     vscode.commands.registerCommand(
       'ideagit.interactiveRebase',
       (repoId?: RepositoryId, base?: string) => interactiveRebase.start(repoId, base),

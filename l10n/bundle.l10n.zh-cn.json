@@ -479,5 +479,12 @@
   "Move down": "下移",
   "Reorder Commits": "调整提交顺序",
   "Use the arrow buttons to move commits, then press Enter": "使用箭头按钮移动提交，然后按回车",
-  "Cannot open a pull request from a detached HEAD.": "无法从游离 HEAD 打开 Pull Request。"
+  "Cannot open a pull request from a detached HEAD.": "无法从游离 HEAD 打开 Pull Request。",
+  "Open a folder before initializing a repository.": "请先打开一个文件夹再初始化仓库。",
+  "Invalid branch name: {0}": "无效的分支名：{0}",
+  "Default branch name": "默认分支名",
+  "Repository initialized.": "仓库已初始化。",
+  "Initialize repository failed: {0}": "初始化仓库失败：{0}",
+  "Open Folder": "打开文件夹",
+  "Initialize Repository": "初始化仓库"
 }

@@ -6,6 +6,7 @@ import type { RepositoryIdentity } from '../git/repositoryIdentity';
 import type { GitRunner } from '../git/gitRunner';
 import type { Logger } from '../common/logger';
 import { isPathInside } from '../common/pathSafety';
+import { t } from '../common/i18n';
 
 export interface RegisteredRepository {
   identity: RepositoryIdentity;
@@ -40,8 +41,39 @@ export class RepositoryRegistry implements vscode.Disposable {
     );
   }
 
-  async discover(startPath: string): Promise<void> {
-    try {
+  /**
+   * Initializes a Git repository in the first workspace folder and registers
+   * it. Git itself validates the branch name.
+   */
+  async initializeRepository(defaultBranch: string): Promise<boolean> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      void vscode.window.showErrorMessage(t('Open a folder before initializing a repository.'));
+      return false;
+    }
+    const dir = folder.uri.fsPath;
+    const check = await this.runner.run({
+      args: ['check-ref-format', '--branch', defaultBranch],
+      cwd: dir,
+    });
+    if (check.exitCode !== 0) throw new Error(t('Invalid branch name: {0}', defaultBranch));
+
+    const init = await this.runner.run({ args: ['init', '-q'], cwd: dir });
+    if (init.exitCode !== 0) {
+      throw new Error(init.stderr.toString('utf8').trim() || 'git init failed');
+    }
+    const head = await this.runner.run({
+      args: ['symbolic-ref', 'HEAD', `refs/heads/${defaultBranch}`],
+      cwd: dir,
+    });
+    if (head.exitCode !== 0) {
+      throw new Error(head.stderr.toString('utf8').trim() || 'Cannot set the default branch');
+    }
+    await this.discover(dir);
+    return true;
+  }
+
+  async discover(startPath: string): Promise<void> {    try {
       const resolved = await resolveRepositoryIdentity(this.runner, startPath);
       const kind = await detectRepositoryKind(this.runner, resolved);
       const repoId = makeRepositoryId(resolved.commonGitDir, resolved.gitDir);
