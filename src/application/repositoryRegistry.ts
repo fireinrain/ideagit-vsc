@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
 import { detectRepositoryKind, resolveRepositoryIdentity } from '../git/identity';
 import { GitRepository } from '../git/gitRepository';
 import { makeRepositoryId, type RepositoryId } from '../domain/repository/repositoryId';
@@ -71,6 +72,19 @@ export class RepositoryRegistry implements vscode.Disposable {
     }
     await this.discover(dir);
     return true;
+  }
+
+  /** Clones `url` into `targetDir`; the parent directory must exist. */
+  async cloneRepository(url: string, targetDir: string, signal?: AbortSignal): Promise<void> {
+    const result = await this.runner.run({
+      args: ['clone', '--', url, targetDir],
+      cwd: path.dirname(targetDir),
+      timeoutMs: 300_000,
+      ...(signal ? { signal } : {}),
+    });
+    if (result.exitCode !== 0) {
+      throw new Error(result.stderr.toString('utf8').trim() || `git clone failed (exit ${result.exitCode})`);
+    }
   }
 
   async discover(startPath: string): Promise<void> {    try {

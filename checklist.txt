@@ -11,7 +11,7 @@
 [x] Git capability detection (version-gated restore / pull autostash / stash pathspec)
 [x] Change signals: targeted Git-dir watcher (objects/logs/locks filtered), editor save/file events, window focus, manual refresh
 [x] Snapshot de-duplication (views are only woken when observable state changed)
-[x] Empty workspace entry points (Initialize Repository, Open Folder)
+[x] Empty workspace entry points (Initialize Repository, Clone Repository, Open Folder)
 [~] Working-tree edits made outside VS Code are not watched (picked up on focus/save/manual)
 [~] Settings are read at activation (pageSize, git.executable require a window reload)
 [~] Non-UTF-8 path bytes are decoded as UTF-8

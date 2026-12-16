@@ -80,5 +80,6 @@
   "ideagit.command.openPullRequest.title": "Open Pull Request",
   "ideagit.command.initRepository.title": "Initialize Repository",
   "ideagit.command.openRepositoryFolder.title": "Open Folder",
-  "ideagit.welcome.ideagit.repositories": "No Git repository found.\n[Initialize Repository](command:ideagit.initRepository)\n[Open Folder](command:ideagit.openRepositoryFolder)"
+  "ideagit.welcome.ideagit.repositories": "No Git repository found.\n[Initialize Repository](command:ideagit.initRepository)\n[Open Folder](command:ideagit.openRepositoryFolder)\n[Clone Repository](command:ideagit.cloneRepository)",
+  "ideagit.command.cloneRepository.title": "Clone Repository"
 }

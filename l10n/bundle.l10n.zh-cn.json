@@ -486,5 +486,16 @@
   "Repository initialized.": "仓库已初始化。",
   "Initialize repository failed: {0}": "初始化仓库失败：{0}",
   "Open Folder": "打开文件夹",
-  "Initialize Repository": "初始化仓库"
+  "Initialize Repository": "初始化仓库",
+  "Clone Repository": "克隆仓库",
+  "Repository URL": "仓库 URL",
+  "Repository URL is required": "仓库 URL 不能为空",
+  "Clone Here": "克隆到此处",
+  "Folder name": "文件夹名称",
+  "Folder name is required": "文件夹名称不能为空",
+  "Target folder already exists and is not empty: {0}": "目标文件夹已存在且不为空：{0}",
+  "Cloning {0}…": "正在克隆 {0}…",
+  "Clone failed: {0}": "克隆失败：{0}",
+  "Cloned into {0}.": "已克隆到 {0}。",
+  "Open": "打开"
 }

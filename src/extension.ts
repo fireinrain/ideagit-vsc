@@ -40,6 +40,7 @@ import { EmptyContentProvider, EMPTY_SCHEME } from './ui/emptyContentProvider';
 import { GitBlobContentProvider, GIT_BLOB_SCHEME } from './ui/gitBlobContentProvider';
 import type { RepositoryId } from './domain/repository/repositoryId';
 import { repositoryIdFromCommandArg } from './common/commandArgs';
+import { repositoryNameFromUrl } from './domain/repository/repositoryName';
 
 export async function activate(context: vscode.ExtensionContext): Promise<IdeaGitApi | undefined> {
   const channel = vscode.window.createOutputChannel('IdeaGit');
@@ -390,6 +391,76 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       });
       const folder = picked?.[0];
       if (folder) await vscode.commands.executeCommand('vscode.openFolder', folder);
+    }),
+    vscode.commands.registerCommand('ideagit.cloneRepository', async () => {
+      const url = await vscode.window.showInputBox({
+        title: t('Clone Repository'),
+        prompt: t('Repository URL'),
+        ignoreFocusOut: true,
+        validateInput: (value) => (value.trim() ? undefined : t('Repository URL is required')),
+      });
+      if (!url) return;
+
+      const parent = await vscode.window.showOpenDialog({
+        canSelectFolders: true,
+        canSelectFiles: false,
+        canSelectMany: false,
+        openLabel: t('Clone Here'),
+      });
+      const parentDir = parent?.[0];
+      if (!parentDir) return;
+
+      const name = await vscode.window.showInputBox({
+        title: t('Clone Repository'),
+        prompt: t('Folder name'),
+        value: repositoryNameFromUrl(url),
+        ignoreFocusOut: true,
+        validateInput: (value) => (value.trim() ? undefined : t('Folder name is required')),
+      });
+      if (!name) return;
+
+      const target = vscode.Uri.joinPath(parentDir, name.trim());
+      const exists = await vscode.workspace.fs.stat(target).then(
+        () => true,
+        () => false,
+      );
+      if (exists) {
+        let entries: [string, vscode.FileType][] = [];
+        try {
+          entries = await vscode.workspace.fs.readDirectory(target);
+        } catch {
+          entries = [];
+        }
+        if (entries.length > 0) {
+          void vscode.window.showErrorMessage(t('Target folder already exists and is not empty: {0}', target.fsPath));
+          return;
+        }
+      }
+
+      const controller = new AbortController();
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: t('Cloning {0}…', url.trim()),
+          cancellable: true,
+        },
+        async (_progress, token) => {
+          token.onCancellationRequested(() => controller.abort());
+          try {
+            await registry.cloneRepository(url.trim(), target.fsPath, controller.signal);
+          } catch (error) {
+            if (!controller.signal.aborted) {
+              void vscode.window.showErrorMessage(
+                t('Clone failed: {0}', error instanceof Error ? error.message : String(error)),
+              );
+            }
+            return;
+          }
+        },
+      );
+      if (controller.signal.aborted) return;
+      const action = await vscode.window.showInformationMessage(t('Cloned into {0}.', target.fsPath), t('Open'));
+      if (action === t('Open')) await vscode.commands.executeCommand('vscode.openFolder', target);
     }),
     vscode.commands.registerCommand(
       'ideagit.interactiveRebase',
