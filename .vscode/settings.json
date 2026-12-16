@@ -1,0 +1,15 @@
+{
+  "search.exclude": {
+    "dist": true,
+    "media": true,
+    "node_modules": true,
+    ".vscode-test": true
+  },
+  "files.watcherExclude": {
+    "**/dist/**": true,
+    "**/media/**": true,
+    "**/node_modules/**": true,
+    "**/.vscode-test/**": true
+  },
+  "eslint.useFlatConfig": true
+}
