@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import {
   assignPath,
@@ -34,6 +35,8 @@ export interface ChangelistTarget {
  */
 export class ChangelistService implements vscode.Disposable {
   private store: Record<string, RepositoryChangelists>;
+  private version: number;
+  private readonly watcher: vscode.FileSystemWatcher;
   private readonly _onDidChange = new vscode.EventEmitter<void>();
   readonly onDidChange = this._onDidChange.event;
 
@@ -42,7 +45,25 @@ export class ChangelistService implements vscode.Disposable {
     private readonly registry: RepositoryRegistry,
     private readonly logger: Logger,
   ) {
-    this.store = versioned.readSync().data;
+    const initial = versioned.readSync();
+    this.store = initial.data;
+    this.version = initial.version;
+
+    // Another window may write the shared document; reload it when it changes.
+    const directory = path.dirname(versioned.filePath);
+    this.watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(vscode.Uri.file(directory), path.basename(versioned.filePath)),
+    );
+    const reload = (): void => {
+      const document = this.versioned.readSync();
+      if (document.version <= this.version) return;
+      this.version = document.version;
+      this.store = document.data;
+      this._onDidChange.fire();
+    };
+    this.watcher.onDidChange(reload);
+    this.watcher.onDidCreate(reload);
+    this.watcher.onDidDelete(reload);
   }
 
   get(repoId: RepositoryId, now = Date.now()): RepositoryChangelists {
@@ -201,6 +222,7 @@ export class ChangelistService implements vscode.Disposable {
       return { ...data, [repoId]: next };
     });
     if (!changed) return;
+    this.version = result.version;
     this.store = result.data;
     this._onDidChange.fire();
   }
@@ -211,6 +233,7 @@ export class ChangelistService implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.watcher.dispose();
     this._onDidChange.dispose();
   }
 }

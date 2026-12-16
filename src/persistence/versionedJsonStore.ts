@@ -22,7 +22,7 @@ const STALE_LOCK_MS = 10_000;
  */
 export class VersionedJsonStore<T> {
   constructor(
-    private readonly filePath: string,
+    readonly filePath: string,
     private readonly defaults: () => T,
   ) {}
 
