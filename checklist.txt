@@ -89,7 +89,7 @@
 [x] Localization (en/zh-cn: package contributions, both webviews, host messages) and accessibility pass
 [ ] Native language review of the zh-cn translations
 [x] Issue link templates (configurable regex + URL template; opened externally)
-[~] Hosting links (repository/commit pages from the remote URL; no PR/MR or account integration)
+[~] Hosting links (repository/commit pages and new PR/MR page from the remote URL; no account/API integration)
 
 ## Testing
 [x] Unit: parsers, DAG, protocol, filters, paths, errors, change groups

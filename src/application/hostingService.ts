@@ -4,7 +4,7 @@ import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
 import { pickRepository } from './repositoryPicker';
-import { parseRemoteUrl, remoteCommitUrl, type HostingInfo } from '../domain/hosting/hostingUrl';
+import { parseRemoteUrl, remoteCommitUrl, remotePullRequestUrl, type HostingInfo } from '../domain/hosting/hostingUrl';
 
 /**
  * Opens repository/commit pages on the hosting platform derived from the
@@ -20,8 +20,8 @@ export class HostingService {
   async openRepositoryPage(candidate?: RepositoryId): Promise<void> {
     const entry = await pickRepository(this.registry, candidate);
     if (!entry) return;
-    const info = await this.resolveHosting(entry);
-    if (info) await vscode.env.openExternal(vscode.Uri.parse(info.baseUrl));
+    const hosting = await this.resolveHosting(entry);
+    if (hosting) await vscode.env.openExternal(vscode.Uri.parse(hosting.info.baseUrl));
   }
 
   async openCommitPage(candidate?: RepositoryId, hash?: string): Promise<void> {
@@ -31,11 +31,30 @@ export class HostingService {
       void vscode.window.showErrorMessage(t('No commit selected.'));
       return;
     }
-    const info = await this.resolveHosting(entry);
-    if (info) await vscode.env.openExternal(vscode.Uri.parse(remoteCommitUrl(info, hash)));
+    const hosting = await this.resolveHosting(entry);
+    if (hosting) await vscode.env.openExternal(vscode.Uri.parse(remoteCommitUrl(hosting.info, hash)));
   }
 
-  private async resolveHosting(entry: RegisteredRepository): Promise<HostingInfo | undefined> {
+  /** Opens the "create pull/merge request" page for a branch (default: HEAD). */
+  async openPullRequestPage(candidate?: RepositoryId, sourceBranch?: string): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+    const status = await entry.git.status();
+    const branch = sourceBranch ?? status.branch.head;
+    if (!branch || branch === '(detached)') {
+      void vscode.window.showErrorMessage(t('Cannot open a pull request from a detached HEAD.'));
+      return;
+    }
+    const hosting = await this.resolveHosting(entry);
+    if (!hosting) return;
+    const target = (await entry.git.remoteDefaultBranch(hosting.remote)) ?? 'main';
+    const url = remotePullRequestUrl(hosting.info, branch, target);
+    await vscode.env.openExternal(vscode.Uri.parse(url));
+  }
+
+  private async resolveHosting(
+    entry: RegisteredRepository,
+  ): Promise<{ remote: string; info: HostingInfo } | undefined> {
     try {
       const remotes = await entry.git.remotes();
       if (remotes.length === 0) {
@@ -53,7 +72,7 @@ export class HostingService {
         void vscode.window.showErrorMessage(t("Cannot derive a web URL from remote '{0}'.", name));
         return undefined;
       }
-      return info;
+      return { remote: name, info };
     } catch (error) {
       this.logger.error('Resolve hosting failed', error);
       void vscode.window.showErrorMessage(

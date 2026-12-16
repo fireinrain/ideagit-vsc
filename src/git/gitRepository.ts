@@ -114,6 +114,17 @@ export class GitRepository {
     throw new GitCommandError(classifyGitFailure(result.exitCode, result.stderr.toString('utf8')));
   }
 
+  /** Default branch name of a remote (from refs/remotes/<remote>/HEAD), if known. */
+  async remoteDefaultBranch(remote: string): Promise<string | undefined> {
+    const result = await this.runner.run({
+      args: ['symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`],
+      cwd: this.rootPath,
+    });
+    if (result.exitCode !== 0) return undefined;
+    const name = result.stdout.toString('utf8').trim();
+    return name.startsWith(`${remote}/`) ? name.slice(remote.length + 1) : name;
+  }
+
   async worktrees(): Promise<WorktreeListEntry[]> {
     const result = await this.exec(['worktree', 'list', '--porcelain']);
     return parseWorktreeList(result.stdout.toString('utf8'));

@@ -76,5 +76,6 @@
   "ideagit.config.ideagit.git.executable.description": "Optional Git executable path. Empty uses `git` from PATH.",
   "ideagit.config.ideagit.fetch.prune.description": "When enabled, fetch also prunes remote-tracking branches that no longer exist on the remote.",
   "ideagit.config.ideagit.issue.pattern.description": "Regular expression matching issue keys in commit messages (for example [A-Z]+-\\\\d+). Leave empty to disable issue links.",
-  "ideagit.config.ideagit.issue.urlTemplate.description": "URL for issue links. $1, $2, ... are replaced with the regular expression capture groups ($0 is the whole match). Only http(s) URLs are opened."
+  "ideagit.config.ideagit.issue.urlTemplate.description": "URL for issue links. $1, $2, ... are replaced with the regular expression capture groups ($0 is the whole match). Only http(s) URLs are opened.",
+  "ideagit.command.openPullRequest.title": "Open Pull Request"
 }

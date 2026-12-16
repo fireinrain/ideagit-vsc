@@ -74,3 +74,32 @@ export function remoteCommitUrl(info: HostingInfo, hash: string): string {
       return info.baseUrl;
   }
 }
+
+/** Encodes a branch for a URL path while keeping its slashes readable. */
+function encodeBranchPath(branch: string): string {
+  return branch
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+/** Web URL for creating a pull/merge request from source into target. */
+export function remotePullRequestUrl(info: HostingInfo, sourceBranch: string, targetBranch: string): string {
+  if (!sourceBranch || !targetBranch) return info.baseUrl;
+  switch (info.provider) {
+    case 'github':
+      return `${info.baseUrl}/compare/${encodeBranchPath(targetBranch)}...${encodeBranchPath(sourceBranch)}?expand=1`;
+    case 'gitlab': {
+      const source = encodeURIComponent(sourceBranch);
+      const target = encodeURIComponent(targetBranch);
+      return `${info.baseUrl}/-/merge_requests/new?merge_request[source_branch]=${source}&merge_request[target_branch]=${target}`;
+    }
+    case 'bitbucket': {
+      const source = encodeURIComponent(sourceBranch);
+      const target = encodeURIComponent(targetBranch);
+      return `${info.baseUrl}/pull-requests/new?source=${source}&t=${target}`;
+    }
+    default:
+      return info.baseUrl;
+  }
+}

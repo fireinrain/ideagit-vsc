@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRemoteUrl, remoteCommitUrl } from '../../src/domain/hosting/hostingUrl';
+import { parseRemoteUrl, remoteCommitUrl, remotePullRequestUrl } from '../../src/domain/hosting/hostingUrl';
 
 describe('parseRemoteUrl', () => {
   it('parses HTTPS remotes and strips credentials', () => {
@@ -64,5 +64,32 @@ describe('remoteCommitUrl', () => {
 
   it('falls back to the repository page for invalid hashes', () => {
     expect(remoteCommitUrl({ ...base, provider: 'github' }, '--upload-pack=evil')).toBe(base.baseUrl);
+  });
+});
+
+describe('remotePullRequestUrl', () => {
+  const base = {
+    host: 'github.com',
+    owner: 'owner',
+    repository: 'repo',
+    baseUrl: 'https://github.com/owner/repo',
+  };
+
+  it('builds provider-specific pull/merge request URLs', () => {
+    expect(remotePullRequestUrl({ ...base, provider: 'github' }, 'feature/x', 'main')).toBe(
+      'https://github.com/owner/repo/compare/main...feature/x?expand=1',
+    );
+    expect(remotePullRequestUrl({ ...base, provider: 'gitlab' }, 'feature/x', 'main')).toBe(
+      'https://github.com/owner/repo/-/merge_requests/new?merge_request[source_branch]=feature%2Fx&merge_request[target_branch]=main',
+    );
+    expect(remotePullRequestUrl({ ...base, provider: 'bitbucket' }, 'feature/x', 'main')).toBe(
+      'https://github.com/owner/repo/pull-requests/new?source=feature%2Fx&t=main',
+    );
+    expect(remotePullRequestUrl({ ...base, provider: 'generic' }, 'feature/x', 'main')).toBe(base.baseUrl);
+  });
+
+  it('falls back to the repository page when a branch is missing', () => {
+    expect(remotePullRequestUrl({ ...base, provider: 'github' }, '', 'main')).toBe(base.baseUrl);
+    expect(remotePullRequestUrl({ ...base, provider: 'github' }, 'feature', '')).toBe(base.baseUrl);
   });
 });

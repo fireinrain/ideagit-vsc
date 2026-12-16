@@ -478,5 +478,6 @@
   "Move up": "上移",
   "Move down": "下移",
   "Reorder Commits": "调整提交顺序",
-  "Use the arrow buttons to move commits, then press Enter": "使用箭头按钮移动提交，然后按回车"
+  "Use the arrow buttons to move commits, then press Enter": "使用箭头按钮移动提交，然后按回车",
+  "Cannot open a pull request from a detached HEAD.": "无法从游离 HEAD 打开 Pull Request。"
 }

@@ -351,6 +351,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     ),
     vscode.commands.registerCommand('ideagit.openCommitPage', (repoId?: string, hash?: string) =>
       hostingService.openCommitPage(repoId as RepositoryId | undefined, hash),
+    vscode.commands.registerCommand('ideagit.openPullRequest', (node?: BranchNode) =>
+      hostingService.openPullRequestPage(node?.repoId, node && node.ref.kind === 'branch' ? node.ref.shortName : undefined),
+    ),
     ),
     vscode.commands.registerCommand(
       'ideagit.interactiveRebase',
