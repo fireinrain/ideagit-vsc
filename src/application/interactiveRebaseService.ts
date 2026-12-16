@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -30,14 +31,14 @@ export class InteractiveRebaseService {
     const status = await entry.git.status();
     if (status.changes.length > 0) {
       void vscode.window.showErrorMessage(
-        'Interactive rebase requires a clean working tree. Commit or stash your changes first.',
+        t('Interactive rebase requires a clean working tree. Commit or stash your changes first.'),
       );
       return;
     }
     const operation = await entry.git.operationState(status);
     if (operation.kind !== 'idle') {
       void vscode.window.showErrorMessage(
-        `Cannot start a rebase while a ${operation.kind} operation is in progress.`,
+        t('Cannot start a rebase while a {0} operation is in progress.', operation.kind),
       );
       return;
     }
@@ -49,11 +50,11 @@ export class InteractiveRebaseService {
     try {
       commits = await entry.git.commitsSince(chosenBase, 100);
     } catch (error) {
-      this.fail('Cannot read commits', error);
+      this.fail(t('Cannot read commits'), error);
       return;
     }
     if (commits.length === 0) {
-      void vscode.window.showInformationMessage('No commits to rebase above that base.');
+      void vscode.window.showInformationMessage(t('No commits to rebase above that base.'));
       return;
     }
 
@@ -65,8 +66,8 @@ export class InteractiveRebaseService {
       if (actions.get(commit.hash) !== 'reword') continue;
       const [subject = '', ...bodyLines] = commit.message.split('\n');
       const next = await vscode.window.showInputBox({
-        title: `Reword ${commit.hash.slice(0, 8)}`,
-        prompt: 'New commit subject (the body is preserved)',
+        title: t('Reword {0}', commit.hash.slice(0, 8)),
+        prompt: t('New commit subject (the body is preserved)'),
         value: subject,
         ignoreFocusOut: true,
       });
@@ -82,11 +83,11 @@ export class InteractiveRebaseService {
     }
 
     const confirmation = await vscode.window.showWarningMessage(
-      `Rewrite ${commits.length} commit(s)? ${summarizeActions(actions)}. This rewrites local history; published commits would need a force push.`,
+      t('Rewrite {0} commit(s)? {1}. This rewrites local history; published commits would need a force push.', commits.length, summarizeActions(actions)),
       { modal: true },
-      'Rebase',
+      t('Rebase'),
     );
-    if (confirmation !== 'Rebase') return;
+    if (confirmation !== t('Rebase')) return;
 
     await this.execute(entry, chosenBase, commits, actions, rewordMessages);
   }
@@ -100,12 +101,12 @@ export class InteractiveRebaseService {
         .map((ref) => ({ label: ref.shortName, description: ref.kind, ref: ref.shortName })),
       ...recent.map((commit) => ({
         label: `${commit.hash.slice(0, 8)} ${commit.message.split('\n')[0] ?? ''}`,
-        description: 'commit',
+        description: t('commit'),
         ref: commit.hash,
       })),
     ];
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: 'Rebase commits after this base',
+      placeHolder: t('Rebase commits after this base'),
       matchOnDescription: true,
     });
     return picked?.ref;
@@ -114,23 +115,23 @@ export class InteractiveRebaseService {
   private async chooseActions(commits: ParsedLogEntry[]): Promise<Map<string, RebaseAction> | undefined> {
     const newestFirst = [...commits].reverse();
 
-    const drops = await this.multiPick(newestFirst, 'Commits to DROP (discarded from the branch)');
+    const drops = await this.multiPick(newestFirst, t('Commits to DROP (discarded from the branch)'));
     if (!drops) return undefined;
     const afterDrop = newestFirst.filter((commit) => !drops.has(commit.hash));
 
-    const squashes = await this.multiPick(afterDrop, 'Commits to SQUASH into the previous commit');
+    const squashes = await this.multiPick(afterDrop, t('Commits to SQUASH into the previous commit'));
     if (!squashes) return undefined;
     const afterSquash = afterDrop.filter((commit) => !squashes.has(commit.hash));
 
-    const fixups = await this.multiPick(afterSquash, 'Commits to FIXUP into the previous commit');
+    const fixups = await this.multiPick(afterSquash, t('Commits to FIXUP into the previous commit'));
     if (!fixups) return undefined;
     const afterFixup = afterSquash.filter((commit) => !fixups.has(commit.hash));
 
-    const rewords = await this.multiPick(afterFixup, 'Commits to REWORD (edit the message)');
+    const rewords = await this.multiPick(afterFixup, t('Commits to REWORD (edit the message)'));
     if (!rewords) return undefined;
     const afterReword = afterFixup.filter((commit) => !rewords.has(commit.hash));
 
-    const edits = await this.multiPick(afterReword, 'Commits to EDIT (stop to amend)');
+    const edits = await this.multiPick(afterReword, t('Commits to EDIT (stop to amend)'));
     if (!edits) return undefined;
 
     const actions = new Map<string, RebaseAction>();
@@ -196,7 +197,7 @@ export class InteractiveRebaseService {
       await fs.chmod(script, 0o755);
 
       await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: 'Interactive rebase…' },
+        { location: vscode.ProgressLocation.Notification, title: t('Interactive rebase…') },
         async () => {
           try {
             await entry.git.rebaseWithSequenceEditor(base, {
@@ -209,15 +210,17 @@ export class InteractiveRebaseService {
             if (after.kind !== 'idle') {
               await this.refresh.refresh(entry.identity.repoId);
               const choice = await vscode.window.showWarningMessage(
-                `Rebase stopped with ${after.kind} conflicts${after.conflicts > 0 ? ` (${after.conflicts} file(s))` : ''}. Resolve them, then continue, skip or abort.`,
-                'Open Git Log',
+                after.conflicts > 0
+                  ? t('Rebase stopped with {0} conflicts ({1} file(s)). Resolve them, then continue, skip or abort.', after.kind, after.conflicts)
+                  : t('Rebase stopped with {0} conflicts. Resolve them, then continue, skip or abort.', after.kind),
+                t('Open Git Log'),
               );
-              if (choice === 'Open Git Log') {
+              if (choice === t('Open Git Log')) {
                 await vscode.commands.executeCommand('ideagit.openLog', entry.identity.repoId);
               }
               return;
             }
-            this.fail('Interactive rebase failed', error);
+            this.fail(t('Interactive rebase failed'), error);
             return;
           }
         },
@@ -227,10 +230,10 @@ export class InteractiveRebaseService {
       const after = await entry.git.operationState();
       if (after.kind !== 'idle') {
         void vscode.window.showInformationMessage(
-          'Rebase stopped for editing. Amend the commit, then use Continue or Abort.',
+          t('Rebase stopped for editing. Amend the commit, then use Continue or Abort.'),
         );
       } else {
-        vscode.window.setStatusBarMessage('Interactive rebase completed', 3000);
+        vscode.window.setStatusBarMessage(t('Interactive rebase completed'), 3000);
       }
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
@@ -239,6 +242,6 @@ export class InteractiveRebaseService {
 
   private fail(title: string, error: unknown): void {
     this.logger.error(title, error);
-    void vscode.window.showErrorMessage(`${title}: ${error instanceof Error ? error.message : String(error)}`);
+    void vscode.window.showErrorMessage(t('{0}: {1}', title, error instanceof Error ? error.message : String(error)));
   }
 }

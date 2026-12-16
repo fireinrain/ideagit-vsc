@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import * as path from 'node:path';
 import {
   PROTOCOL_VERSION,
@@ -190,7 +191,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private async selectRepository(repoId: RepositoryId): Promise<void> {
     const resolved = this.resolveRepoId(repoId);
     if (!resolved) {
-      this.send('error', { message: 'Unknown repository.' });
+      this.send('error', { message: t('Unknown repository.') });
       return;
     }
     this.selectedRepoId = resolved;
@@ -225,12 +226,12 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private async queryLog(filter: LogFilter): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) {
-      this.send('error', { message: 'No Git repository available. Open a folder containing a Git repository.' });
+      this.send('error', { message: t('No Git repository available. Open a folder containing a Git repository.') });
       return;
     }
     this.selectedRepoId = repoId;
     this.currentFilter = filter;
-    this.setBusy(true, 'Loading commits…');
+    this.setBusy(true, t('Loading commits…'));
     try {
       const result = await this.deps.logService.query(repoId, filter);
       if (!result) return;
@@ -261,7 +262,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private async loadMore(): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, 'Loading more commits…');
+    this.setBusy(true, t('Loading more commits…'));
     try {
       const result = await this.deps.logService.loadMore(repoId);
       if (!result) return;
@@ -289,7 +290,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private async selectCommit(hash: string, parentHash?: string): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, 'Loading commit…');
+    this.setBusy(true, t('Loading commit…'));
     try {
       const selection = await this.deps.logService.selectCommit(repoId, hash, parentHash);
       if (!selection) return;
@@ -339,7 +340,12 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
       await vscode.commands.executeCommand('ideagit.openCommitPage', repoId, hash);
       return;
     }
-    const label = action === 'checkout' ? 'Checking out…' : action === 'createBranch' ? 'Creating branch…' : 'Copying…';
+    const label =
+      action === 'checkout'
+        ? t('Checking out…')
+        : action === 'createBranch'
+          ? t('Creating branch…')
+          : t('Copying…');
     this.setBusy(true, label);
     let changed = false;
     try {
@@ -364,12 +370,12 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     if (!selection) return;
     const files = selection.details.files;
     if (files.length === 0) {
-      void vscode.window.showInformationMessage('This commit has no changed files.');
+      void vscode.window.showInformationMessage(t('This commit has no changed files.'));
       return;
     }
     const picked = await vscode.window.showQuickPick(
       files.map((file) => ({ label: file.path, description: file.status, file })),
-      { placeHolder: `Compare ${hash.slice(0, 8)} with working tree` },
+      { placeHolder: t('Compare {0} with working tree', hash.slice(0, 8)) },
     );
     if (!picked) return;
 
@@ -393,11 +399,11 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
 
   private async previewFile(hash: string, parentHash: string, filePath: string): Promise<void> {    const repoId = this.resolveRepoId();
     if (!repoId) return;
-    this.setBusy(true, 'Loading diff…');
+    this.setBusy(true, t('Loading diff…'));
     try {
       const preview = await this.deps.logService.getDiff(repoId, hash, parentHash, filePath);
       if (!preview) {
-        this.send('error', { message: 'File is not part of the selected commit.' }, repoId);
+        this.send('error', { message: t('File is not part of the selected commit.') }, repoId);
         return;
       }
       this.send(
@@ -424,7 +430,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     if (!entry) return;
     const resolved = await this.deps.logService.resolveFile(repoId, hash, parentHash, filePath);
     if (!resolved) {
-      this.send('error', { message: 'File is not part of the selected commit.' }, repoId);
+      this.send('error', { message: t('File is not part of the selected commit.') }, repoId);
       return;
     }
     const rootUri = vscode.Uri.file(entry.git.rootPath);

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../common/i18n';
 import * as path from 'node:path';
 import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
@@ -14,7 +15,7 @@ export async function pickRepository(
   if (candidate) return registry.get(candidate);
   const all = registry.all();
   if (all.length === 0) {
-    void vscode.window.showErrorMessage('No Git repository found.');
+    void vscode.window.showErrorMessage(t('No Git repository found.'));
     return undefined;
   }
   if (all.length === 1) return all[0];
@@ -24,7 +25,7 @@ export async function pickRepository(
       description: entry.identity.rootPath,
       entry,
     })),
-    { placeHolder: 'Select repository' },
+    { placeHolder: t('Select repository') },
   );
   return picked?.entry;
 }
