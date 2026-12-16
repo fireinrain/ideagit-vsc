@@ -96,4 +96,4 @@
 [x] Extension Host smoke test (activation + views open)
 [~] Webview interaction tests are not automated
 [~] Live remote test is opt-in (IDEAGIT_LIVE_REMOTE=1)
-[~] No performance test on a very large repository (100k+ commits)
+[x] Performance regression test (1,000 commits + branch/merge via fast-import; generous budgets)
