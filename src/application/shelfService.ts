@@ -5,6 +5,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import { ShelfStore, shelfPatchFileName, shelfTitleFromFileName, type ShelfEntry } from '../persistence/shelfStore';
 import { pickRepository } from './repositoryPicker';
+import type { RegisteredRepository } from './repositoryRegistry';
 import { t } from '../common/i18n';
 import type { ChangelistService } from './changelistService';
 import type { ChangelistRecord } from '../domain/changelist/changelistState';
@@ -111,13 +112,7 @@ export class ShelfService implements vscode.Disposable {
     );
     if (confirmation !== t('Apply')) return;
 
-    try {
-      await repo.git.applyPatch(patch);
-    } catch (error) {
-      // The shelf is never deleted on failure.
-      this.fail(t('Apply shelf failed (the shelf was kept)'), error);
-      return;
-    }
+    if (!(await this.applyWithFallback(repo, patch))) return;
     // Metadata assignment only happens after a successful apply.
     await this.changelists.assignFiles(shelf.repoId as RepositoryId, shelf.includedPaths, target.id);
     await this.refresh.refresh(repo.identity.repoId);
@@ -145,12 +140,7 @@ export class ShelfService implements vscode.Disposable {
     );
     if (confirmation !== t('Apply')) return;
 
-    try {
-      await repo.git.applyPatch(file.patch);
-    } catch (error) {
-      this.fail(t('Apply shelf file failed (the shelf was kept)'), error);
-      return;
-    }
+    if (!(await this.applyWithFallback(repo, file.patch))) return;
     await this.changelists.assignFiles(shelf.repoId as RepositoryId, [file.path], target.id);
     await this.refresh.refresh(repo.identity.repoId);
     void vscode.window.showInformationMessage(
@@ -287,6 +277,38 @@ export class ShelfService implements vscode.Disposable {
     await this.store.delete(shelf);
     this._onDidChange.fire();
     vscode.window.setStatusBarMessage(t('Shelf deleted'), 3000);
+  }
+
+  /**
+   * Applies a patch, offering a 3-way merge when it no longer applies cleanly.
+   * The shelf is never deleted.
+   */
+  private async applyWithFallback(repo: RegisteredRepository, patch: string): Promise<boolean> {
+    try {
+      await repo.git.applyPatch(patch);
+      return true;
+    } catch (error) {
+      if (!/\nindex [0-9a-f]+\.\.[0-9a-f]+/.test(patch)) {
+        this.fail(t('Apply shelf failed (the shelf was kept)'), error);
+        return false;
+      }
+      const answer = await vscode.window.showWarningMessage(
+        t('The patch does not apply cleanly. Try a 3-way merge? Conflict markers may be left in the files.'),
+        { modal: true },
+        t('Apply 3-way'),
+      );
+      if (answer !== t('Apply 3-way')) {
+        this.fail(t('Apply shelf failed (the shelf was kept)'), error);
+        return false;
+      }
+      try {
+        await repo.git.applyPatch(patch, { threeWay: true });
+        return true;
+      } catch (mergeError) {
+        this.fail(t('3-way apply failed (the shelf was kept); resolve any conflict markers manually'), mergeError);
+        return false;
+      }
+    }
   }
 
   private async chooseChangelist(repoId: RepositoryId): Promise<ChangelistRecord | undefined> {

@@ -507,5 +507,8 @@
   "No file selected.": "未选择文件。",
   "Open File at Revision": "打开该修订版本的文件",
   "Cannot open file at revision: {0}": "无法打开该修订版本的文件：{0}",
-  "This stash contains no textual changes.": "该贮藏没有文本变更。"
+  "This stash contains no textual changes.": "该贮藏没有文本变更。",
+  "The patch does not apply cleanly. Try a 3-way merge? Conflict markers may be left in the files.": "补丁无法干净应用。尝试三方合并？文件中可能会留下冲突标记。",
+  "Apply 3-way": "三方应用",
+  "3-way apply failed (the shelf was kept); resolve any conflict markers manually": "三方应用失败（搁置已保留）；请手动解决冲突标记"
 }

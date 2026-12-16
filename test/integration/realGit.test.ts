@@ -1177,6 +1177,30 @@ describe('GitRepository (CLI port)', () => {
     const patch = await git.stashPatch(selector);
     expect(patch).toContain('+a changed');
   });
+  it('applies a patch with a 3-way merge when the file moved on', async () => {
+    const repo = fixture();
+    const lines = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`);
+    repo.write('file.txt', lines.join('\n') + '\n');
+    repo.commit('base');
+
+    const modified = [...lines];
+    modified[1] = 'line 2 changed';
+    repo.write('file.txt', modified.join('\n') + '\n');
+
+    const git = await cliRepository(repo);
+    const patch = await git.diffAgainstHead(['file.txt']);
+
+    repo.git('checkout', '--', 'file.txt');
+    const other = [...lines];
+    other[17] = 'line 18 changed';
+    repo.write('file.txt', other.join('\n') + '\n');
+    repo.commit('later change');
+
+    await git.applyPatch(patch, { threeWay: true });
+    const content = readFileSync(path.join(repo.dir, 'file.txt'), 'utf8');
+    expect(content).toContain('line 2 changed');
+    expect(content).toContain('line 18 changed');
+  });
 });
 
 describe('GitRunner', () => {

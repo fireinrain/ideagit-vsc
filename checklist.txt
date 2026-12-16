@@ -76,7 +76,7 @@
 [x] Worktree list / create / open in new window / remove (dirty check, no force)
 [~] Changelist metadata and file grouping (create/rename/delete/active/move persisted in workspaceState; no cross-window sync)
 [x] Changelist-scoped commit guard (blocks staged files outside the selected changelist; no temporary index)
-[~] Shelf (patch store in globalStorageUri; apply keeps the shelf and assigns restored files to a target changelist; per-file preview/apply/export; import from .patch; no 3-way apply)
+[~] Shelf (patch store in globalStorageUri; apply keeps the shelf, assigns restored files to a target changelist and offers a 3-way fallback; per-file preview/apply/export; import from .patch)
 [x] Multi-window metadata consistency (changelists: locked versioned JSON in workspace storage; shelves: atomic per-shelf directories)
 [x] Worktree prune / lock / unlock
 [ ] Force worktree removal - intentionally not exposed

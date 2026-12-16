@@ -699,10 +699,13 @@ export class GitRepository {
   }
 
   /** Applies a patch to the working tree only (never stages it). */
-  async applyPatch(patch: string): Promise<void> {
+  async applyPatch(patch: string, options: { threeWay?: boolean } = {}): Promise<void> {
     await this.runner.runMutation(this.identity.commonGitDir, async () => {
+      const args = ['apply', '--whitespace=nowarn'];
+      if (options.threeWay) args.push('--3way');
+      args.push('-');
       const result = await this.runner.run({
-        args: ['apply', '--whitespace=nowarn', '-'],
+        args,
         cwd: this.rootPath,
         stdin: patch,
       });
