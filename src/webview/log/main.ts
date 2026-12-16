@@ -726,6 +726,7 @@ function openFileMenu(filePath: string, x: number, y: number): void {
   openMenu(
     [
       { label: strings.menuOpenFile, run: () => postFileAction(hash, filePath, 'open') },
+      { label: strings.menuOpenAtRevision, run: () => postFileAction(hash, filePath, 'openAtRevision') },
       { label: strings.menuFileHistory, run: () => postFileAction(hash, filePath, 'history') },
       { label: strings.menuCopyPath, run: () => postFileAction(hash, filePath, 'copyPath') },
       { label: strings.menuOpenRemote, run: () => postFileAction(hash, filePath, 'openRemote') },
@@ -738,7 +739,7 @@ function openFileMenu(filePath: string, x: number, y: number): void {
 function postFileAction(
   hash: string,
   path: string,
-  action: 'open' | 'history' | 'copyPath' | 'openRemote',
+  action: 'open' | 'openAtRevision' | 'history' | 'copyPath' | 'openRemote',
 ): void {
   vscode.postMessage({
     v: PROTOCOL_VERSION,

@@ -504,5 +504,7 @@
   "Open File on Remote": "在远程打开文件",
   "Cannot open file: {0}": "无法打开文件：{0}",
   "Path copied": "已复制路径",
-  "No file selected.": "未选择文件。"
+  "No file selected.": "未选择文件。",
+  "Open File at Revision": "打开该修订版本的文件",
+  "Cannot open file at revision: {0}": "无法打开该修订版本的文件：{0}"
 }

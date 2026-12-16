@@ -372,7 +372,7 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
   private async runFileAction(
     hash: string,
     filePath: string,
-    action: 'open' | 'history' | 'copyPath' | 'openRemote',
+    action: 'open' | 'openAtRevision' | 'history' | 'copyPath' | 'openRemote',
   ): Promise<void> {
     const repoId = this.resolveRepoId();
     if (!repoId) return;
@@ -392,10 +392,30 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
           void vscode.window.showErrorMessage(t('Cannot open file: {0}', filePath));
         }
         return;
+      case 'openAtRevision': {
+        const selection = await this.deps.logService.selectCommit(repoId, hash);
+        if (!selection) return;
+        const changed = selection.details.files.find(
+          (file) => file.path === filePath || file.originalPath === filePath,
+        );
+        if (!changed) {
+          void vscode.window.showErrorMessage(t('File is not part of the selected commit.'));
+          return;
+        }
+        const deleted = changed.status === 'D';
+        const ref = deleted ? selection.parentHash : hash;
+        const pathAtRef = deleted ? (changed.originalPath ?? changed.path) : changed.path;
+        const revisionUri = gitBlobUri(vscode.Uri.file(entry.identity.rootPath), repoId, ref, pathAtRef);
+        try {
+          await vscode.window.showTextDocument(revisionUri, { preview: true });
+        } catch {
+          void vscode.window.showErrorMessage(t('Cannot open file at revision: {0}', filePath));
+        }
+        return;
+      }
       case 'history':
         await vscode.commands.executeCommand('ideagit.fileHistory', uri);
-        return;
-      case 'copyPath':
+        return;      case 'copyPath':
         await vscode.env.clipboard.writeText(absolute);
         vscode.window.setStatusBarMessage(t('Path copied'), 2000);
         return;

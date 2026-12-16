@@ -25,6 +25,7 @@ export function logStrings(): LogStrings {
     noTextualChanges: t('No textual changes for this file.'),
     diffTruncated: t('… diff truncated …'),
     menuOpenFile: t('Open File'),
+    menuOpenAtRevision: t('Open File at Revision'),
     menuFileHistory: t('Show File History'),
     menuCopyPath: t('Copy Path'),
     menuOpenRemote: t('Open File on Remote'),
