@@ -2,7 +2,7 @@
   "name": "ideagit-vscode",
   "displayName": "IdeaGit for VS Code",
   "description": "IntelliJ IDEA-style Git workflow workbench for VS Code: Git Log graph, commit details, diff preview and more.",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "publisher": "ideagit",
   "private": true,
   "engines": {
@@ -861,6 +861,36 @@
           "command": "ideagit.compareRefs",
           "when": "view == ideagit.branches && viewItem =~ /^ideagit\\.branch/",
           "group": "3_compare@1"
+        },
+        {
+          "command": "ideagit.openLog",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "1_open@1"
+        },
+        {
+          "command": "ideagit.openCommit",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "1_open@2"
+        },
+        {
+          "command": "ideagit.fetch",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "2_remote@1"
+        },
+        {
+          "command": "ideagit.pull",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "2_remote@2"
+        },
+        {
+          "command": "ideagit.push",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "2_remote@3"
+        },
+        {
+          "command": "ideagit.refreshRepository",
+          "when": "view == ideagit.repositories && viewItem == ideagit.repository",
+          "group": "3_refresh@1"
         }
       ],
       "editor/context": [

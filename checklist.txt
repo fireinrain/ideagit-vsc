@@ -82,7 +82,7 @@
 
 ## Phase 6 - Polish
 [x] IDEA-style keybindings (Log/Commit defaults, fully configurable)
-[ ] Context menus on all views
+[x] Context menus on the main views (repository, branch, stash, worktree, changelist, shelf, commit, editor/explorer)
 [x] Layout persistence: Log view splitters (details width, diff height) and Commit view (changes height)
 [x] Shared webview base stylesheet (controls, buttons, chips, status, file rows)
 [x] Diagnostics command and sanitized log export

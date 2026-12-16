@@ -39,6 +39,7 @@ import { OperationService } from './application/operationService';
 import { EmptyContentProvider, EMPTY_SCHEME } from './ui/emptyContentProvider';
 import { GitBlobContentProvider, GIT_BLOB_SCHEME } from './ui/gitBlobContentProvider';
 import type { RepositoryId } from './domain/repository/repositoryId';
+import { repositoryIdFromCommandArg } from './common/commandArgs';
 
 export async function activate(context: vscode.ExtensionContext): Promise<IdeaGitApi | undefined> {
   const channel = vscode.window.createOutputChannel('IdeaGit');
@@ -205,8 +206,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     }),
     vscode.workspace.registerTextDocumentContentProvider(EMPTY_SCHEME, new EmptyContentProvider()),
     vscode.workspace.registerTextDocumentContentProvider(GIT_BLOB_SCHEME, new GitBlobContentProvider(registry)),
-    vscode.commands.registerCommand('ideagit.openLog', async (repoId?: string) => {
-      const id = repoId as RepositoryId | undefined;
+    vscode.commands.registerCommand('ideagit.openLog', async (arg?: unknown) => {
+      const id = repositoryIdFromCommandArg(arg);
       if (id) statusBar.setRepository(id);
       await logView.show(id);
     }),
@@ -219,8 +220,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       if (id) statusBar.setRepository(id);
       await logView.show(id);
     }),
-    vscode.commands.registerCommand('ideagit.openCommit', async (repoId?: string) => {
-      const id = repoId as RepositoryId | undefined;
+    vscode.commands.registerCommand('ideagit.openCommit', async (arg?: unknown) => {
+      const id = repositoryIdFromCommandArg(arg);
       if (id) statusBar.setRepository(id);
       await commitView.show(id);
     }),
@@ -228,17 +229,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
       for (const entry of registry.all()) void refreshCoordinator.refresh(entry.identity.repoId);
       logView.refresh();
     }),
-    vscode.commands.registerCommand('ideagit.fetch', (repoId?: string) =>
-      remoteService.fetch(repoId as RepositoryId | undefined),
+    vscode.commands.registerCommand('ideagit.fetch', (arg?: unknown) => remoteService.fetch(repositoryIdFromCommandArg(arg)),
     ),
     vscode.commands.registerCommand('ideagit.fetchAll', () => remoteService.fetchAll()),
     vscode.commands.registerCommand('ideagit.pullAll', () => remoteService.pullAll()),
     vscode.commands.registerCommand('ideagit.pushAll', () => remoteService.pushAll()),
-    vscode.commands.registerCommand('ideagit.push', (repoId?: string) =>
-      remoteService.push(repoId as RepositoryId | undefined),
+    vscode.commands.registerCommand('ideagit.push', (arg?: unknown) => remoteService.push(repositoryIdFromCommandArg(arg)),
     ),
-    vscode.commands.registerCommand('ideagit.pull', (repoId?: string) =>
-      remoteService.pull(repoId as RepositoryId | undefined),
+    vscode.commands.registerCommand('ideagit.pull', (arg?: unknown) => remoteService.pull(repositoryIdFromCommandArg(arg)),
     ),
     vscode.commands.registerCommand('ideagit.continueOperation', (repoId?: string) =>
       operationService.continueOperation(repoId as RepositoryId | undefined),
