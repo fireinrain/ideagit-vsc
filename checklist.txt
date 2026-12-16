@@ -72,7 +72,7 @@
 [~] Operation state is re-read from Git after reload; no dedicated persisted UI state
 
 ## Phase 5 - Changelist / Shelf / Worktree
-[x] Stash list (expandable files) / create (all or selected files) / preview / apply / pop / drop (conflicts listed with a merge-editor entry)
+[x] Stash list (expandable files) / create (all or selected files) / preview / apply (whole or one file) / pop / drop (conflicts listed with a merge-editor entry)
 [x] Worktree list / create / open in new window / remove (dirty check, no force)
 [x] Changelist metadata and file grouping (create/rename/delete/active/move in a locked store shared by all windows; no live cross-window event sync)
 [x] Changelist-scoped commit guard (blocks staged files outside the selected changelist; no temporary index)

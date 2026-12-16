@@ -130,6 +130,51 @@ export class StashService {
     await vscode.window.showTextDocument(document, { preview: true });
   }
 
+  /** Applies one file from a stash to the working tree; the stash is kept. */
+  async applyFile(target?: StashTarget & { path?: string }): Promise<void> {
+    const resolved = await this.resolveTarget(
+      target ? { repoId: target.repoId, selector: target.selector } : undefined,
+    );
+    if (!resolved) return;
+    const { entry, stash } = resolved;
+
+    let filePath = target?.path;
+    if (!filePath) {
+      const files = await entry.git.stashFiles(stash.selector);
+      if (files.length === 0) {
+        void vscode.window.showInformationMessage(t('This stash contains no changed files.'));
+        return;
+      }
+      const picked = await vscode.window.showQuickPick(
+        files.map((file) => ({ label: file.path, description: file.status, path: file.path })),
+        { placeHolder: t('Select file to apply from {0}', stash.selector) },
+      );
+      if (!picked) return;
+      filePath = picked.path;
+    }
+
+    const patch = await entry.git.stashFilePatch(stash.selector, filePath);
+    if (!patch.trim()) {
+      void vscode.window.showInformationMessage(t('No changes for this file in the stash.'));
+      return;
+    }
+    const confirmation = await vscode.window.showWarningMessage(
+      t('Apply changes of {0} from {1}? The stash is kept.', filePath, stash.selector),
+      { modal: true },
+      t('Apply'),
+    );
+    if (confirmation !== t('Apply')) return;
+
+    try {
+      await entry.git.applyPatch(patch);
+    } catch (error) {
+      this.fail(t('Apply stash file failed (the stash was kept)'), error);
+      return;
+    }
+    await this.refresh.refresh(entry.identity.repoId);
+    vscode.window.setStatusBarMessage(t('Stash file applied'), 3000);
+  }
+
   async pop(target?: StashTarget): Promise<void> {
     await this.applyOrPop(target, 'pop');
   }

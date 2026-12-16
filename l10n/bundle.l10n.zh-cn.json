@@ -510,5 +510,11 @@
   "This stash contains no textual changes.": "该贮藏没有文本变更。",
   "The patch does not apply cleanly. Try a 3-way merge? Conflict markers may be left in the files.": "补丁无法干净应用。尝试三方合并？文件中可能会留下冲突标记。",
   "Apply 3-way": "三方应用",
-  "3-way apply failed (the shelf was kept); resolve any conflict markers manually": "三方应用失败（搁置已保留）；请手动解决冲突标记"
+  "3-way apply failed (the shelf was kept); resolve any conflict markers manually": "三方应用失败（搁置已保留）；请手动解决冲突标记",
+  "This stash contains no changed files.": "该贮藏没有变更文件。",
+  "Select file to apply from {0}": "选择要从 {0} 应用的文件",
+  "No changes for this file in the stash.": "该文件在此贮藏中没有变更。",
+  "Apply changes of {0} from {1}? The stash is kept.": "应用 {1} 中 {0} 的更改？贮藏会保留。",
+  "Apply stash file failed (the stash was kept)": "应用贮藏文件失败（贮藏已保留）",
+  "Stash file applied": "已应用贮藏中的文件"
 }

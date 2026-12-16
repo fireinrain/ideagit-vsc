@@ -83,5 +83,6 @@
   "ideagit.welcome.ideagit.repositories": "未找到 Git 仓库。\n[初始化仓库](command:ideagit.initRepository)\n[打开文件夹](command:ideagit.openRepositoryFolder)\n[克隆仓库](command:ideagit.cloneRepository)",
   "ideagit.command.cloneRepository.title": "克隆仓库",
   "ideagit.command.openFilePage.title": "在远程打开文件",
-  "ideagit.command.stash.preview.title": "预览贮藏"
+  "ideagit.command.stash.preview.title": "预览贮藏",
+  "ideagit.command.stash.applyFile.title": "从贮藏应用文件"
 }

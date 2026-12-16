@@ -9,7 +9,7 @@ import { LogService } from './application/logService';
 import { CommitActionsService } from './application/commitActionsService';
 import { StatusBarController } from './ui/statusBar';
 import { RepositoriesTreeProvider } from './ui/repositoriesTree';
-import { StashTreeProvider, type StashNode } from './ui/stashTree';
+import { StashTreeProvider, type StashFileNode, type StashNode } from './ui/stashTree';
 import { StashService } from './application/stashService';
 import { WorktreeTreeProvider, type WorktreeNode } from './ui/worktreeTree';
 import { WorktreeService } from './application/worktreeService';
@@ -266,6 +266,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.stash.refresh', () => stashTree.refresh()),
     vscode.commands.registerCommand('ideagit.stash.preview', (node?: StashNode) =>
       stashService.preview(node ? { repoId: node.stash.repoId, selector: node.stash.selector } : undefined),
+    ),
+    vscode.commands.registerCommand('ideagit.stash.applyFile', (node?: StashFileNode) =>
+      stashService.applyFile(
+        node ? { repoId: node.stash.repoId, selector: node.stash.selector, path: node.change.path } : undefined,
+      ),
     ),
     vscode.commands.registerCommand('ideagit.worktree.create', () => worktreeService.create()),
     vscode.commands.registerCommand('ideagit.worktree.open', (node?: WorktreeNode) =>

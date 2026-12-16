@@ -1201,6 +1201,26 @@ describe('GitRepository (CLI port)', () => {
     expect(content).toContain('line 2 changed');
     expect(content).toContain('line 18 changed');
   });
+  it('applies a single file from a stash', async () => {
+    const repo = fixture();
+    repo.write('a.txt', 'a\n');
+    repo.write('b.txt', 'b\n');
+    repo.commit('base');
+    repo.write('a.txt', 'a changed\n');
+    repo.write('b.txt', 'b changed\n');
+
+    const git = await cliRepository(repo);
+    await git.stashCreate('one file', false);
+    const selector = (await git.stashList())[0]?.selector as string;
+
+    const patch = await git.stashFilePatch(selector, 'a.txt');
+    expect(patch).toContain('+a changed');
+    await git.applyPatch(patch);
+
+    expect(readFileSync(path.join(repo.dir, 'a.txt'), 'utf8')).toBe('a changed\n');
+    expect(readFileSync(path.join(repo.dir, 'b.txt'), 'utf8')).toBe('b\n');
+    expect(await git.stashList()).toHaveLength(1);
+  });
 });
 
 describe('GitRunner', () => {

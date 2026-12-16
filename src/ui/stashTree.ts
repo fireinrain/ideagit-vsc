@@ -24,6 +24,7 @@ export class StashNode extends vscode.TreeItem {
 
 export class StashFileNode extends vscode.TreeItem {
   constructor(
+    readonly stash: StashEntry,
     readonly change: FileChangeEntry,
     iconPath: { light: vscode.Uri; dark: vscode.Uri },
   ) {
@@ -100,7 +101,7 @@ export class StashTreeProvider implements vscode.TreeDataProvider<vscode.TreeIte
   private async fileNodes(stash: StashEntry): Promise<StashFileNode[]> {
     try {
       const files = await this.stashService.files(stash.repoId, stash.selector);
-      return files.map((change) => new StashFileNode(change, this.icon('diff')));
+      return files.map((change) => new StashFileNode(stash, change, this.icon('diff')));
     } catch (error) {
       this.logger.error(`Failed to read stash ${stash.selector}`, error);
       return [];

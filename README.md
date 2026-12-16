@@ -88,8 +88,8 @@ Status: the planned IDEA-style workflow surface is implemented (see
   open in a new window, lock/unlock, prune stale metadata, and remove only when
   clean and not open in the workspace.
 - Stashes view (native tree): list (expandable into changed files), create
-  (optional message, selected files, include untracked), preview, apply, pop and
-  drop (drop asks first). A conflicting
+  (optional message, selected files, include untracked), preview, apply
+  (whole stash or one file), pop and drop (drop asks first). A conflicting
   apply/pop keeps the stash, lists the conflicted files and can open the first
   one in the Merge Editor.
 - File history and blame for a file (Explorer/editor context menu or the

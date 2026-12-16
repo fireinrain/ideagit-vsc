@@ -575,6 +575,15 @@ export class GitRepository {
     return result.stdout.toString('utf8');
   }
 
+  /** Patch of a single file inside a stash entry. */
+  async stashFilePatch(selector: string, filePath: string): Promise<string> {
+    this.assertStashSelector(selector);
+    // `git stash show` does not accept a pathspec; diff against the stash's
+    // first parent (the base commit) instead.
+    const result = await this.exec(['diff', '--no-color', `${selector}^1`, selector, '--', filePath]);
+    return result.stdout.toString('utf8');
+  }
+
   async stashCreate(message: string, includeUntracked: boolean, paths?: readonly string[]): Promise<void> {
     if (paths && paths.length > 0 && !(await this.capabilities()).stashPathspec) {
       throw new Error('Stashing selected files requires Git 2.13 or newer.');
