@@ -30,7 +30,7 @@
 [x] First-parent default for merges with a parent switcher
 [x] Commit context menu: copy hash, checkout revision, create branch
 [~] Checkout revision is a detached checkout; no undo
-[ ] Commit range comparison / compare commit with working tree
+[x] Commit range filter, compare two revisions and compare a commit file with the working tree
 [ ] Saved filters or log bookmarks
 
 ## Phase 2 - Commit workbench
@@ -74,7 +74,7 @@
 ## Phase 5 - Changelist / Shelf / Worktree
 [x] Stash list (expandable files) / create (all or selected files) / preview / apply / pop / drop (conflicts listed with a merge-editor entry)
 [x] Worktree list / create / open in new window / remove (dirty check, no force)
-[~] Changelist metadata and file grouping (create/rename/delete/active/move persisted in workspaceState; no cross-window sync)
+[x] Changelist metadata and file grouping (create/rename/delete/active/move in a locked store shared by all windows; no live cross-window event sync)
 [x] Changelist-scoped commit guard (blocks staged files outside the selected changelist; no temporary index)
 [~] Shelf (patch store in globalStorageUri; apply keeps the shelf, assigns restored files to a target changelist and offers a 3-way fallback; per-file preview/apply/export; import from .patch)
 [x] Multi-window metadata consistency (changelists: locked versioned JSON in workspace storage; shelves: atomic per-shelf directories)
@@ -89,6 +89,7 @@
 [x] Diagnostics command and sanitized log export
 [x] Localization (en/zh-cn: package contributions, both webviews, host messages) and accessibility pass
 [ ] Native language review of the zh-cn translations
+[x] README overview and docs/usage.md walkthrough
 [x] Issue link templates (configurable regex + URL template; opened externally)
 [~] Hosting links (repository/commit pages and new PR/MR page from the remote URL; no account/API integration)
 
@@ -97,5 +98,5 @@
 [x] Integration: real temp repositories (status/log/refs/worktree/merge/rebase/stash/remotes/commit/stage)
 [x] Extension Host smoke test (activation + views open)
 [~] Webview interaction tests are not automated
-[~] Live remote test is opt-in (IDEAGIT_LIVE_REMOTE=1)
+[x] Live remote test (opt-in: IDEAGIT_LIVE_REMOTE=1)
 [x] Performance regression test (1,000 commits + branch/merge via fast-import; generous budgets)

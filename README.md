@@ -4,7 +4,9 @@ An IntelliJ IDEA-style Git workflow workbench for VS Code. It is powered
 directly by the **Git CLI** and has no dependency on VS Code's built-in Git
 extension API.
 
-This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
+Status: the planned IDEA-style workflow surface is implemented (see
+`checklist.txt`). Remaining items are polish and platform limits, documented in
+`docs/limitations.md`. A walkthrough lives in `docs/usage.md`.
 
 ## What works today
 
@@ -15,7 +17,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   state.
 - Status bar branch widget (text only; VS Code's status bar cannot render
   custom images).
-- Git Log inside the **bottom panel** (the Terminal / Debug Console area):  - repository selector;
+- Git Log inside the **bottom panel** (the Terminal / Debug Console area):
+  - repository selector;
   - branches pane (local, remote, tags) that filters the log on click;
   - paged commit loading (infinite scroll) with windowed virtual scrolling;
   - DAG graph lanes rendered as SVG;
@@ -183,12 +186,12 @@ These avoid VS Code's default shortcuts and can be reconfigured.
 
 ## Localization
 
-- Package contributions and both webviews (Git Log, Commit) are localized
-  through `package.nls.json` / `package.nls.zh-cn.json` and
+- Package contributions, both webviews (Git Log, Commit) and host messages
+  are localized (English default, Simplified Chinese) through
+  `package.nls.json` / `package.nls.zh-cn.json` and
   `l10n/bundle.l10n.zh-cn.json`.
-- Host notifications are partially localized (conflict operation flow and
-  activation errors); the remaining services are still English (see
-  `checklist.txt`).
+- Native VS Code UI and Git's own output are outside the extension's control.
+  A human review of the Chinese translations is tracked in `checklist.txt`.
 
 ## Development
 
