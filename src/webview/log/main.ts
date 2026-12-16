@@ -720,6 +720,35 @@ function renderMessageParts(
   }
 }
 
+function openFileMenu(filePath: string, x: number, y: number): void {
+  const hash = state.selectedHash;
+  if (!hash) return;
+  openMenu(
+    [
+      { label: strings.menuOpenFile, run: () => postFileAction(hash, filePath, 'open') },
+      { label: strings.menuFileHistory, run: () => postFileAction(hash, filePath, 'history') },
+      { label: strings.menuCopyPath, run: () => postFileAction(hash, filePath, 'copyPath') },
+      { label: strings.menuOpenRemote, run: () => postFileAction(hash, filePath, 'openRemote') },
+    ],
+    x,
+    y,
+  );
+}
+
+function postFileAction(
+  hash: string,
+  path: string,
+  action: 'open' | 'history' | 'copyPath' | 'openRemote',
+): void {
+  vscode.postMessage({
+    v: PROTOCOL_VERSION,
+    requestId: nextId(),
+    type: 'file.action',
+    repoId: state.selectedRepoId,
+    payload: { hash, path, action },
+  });
+}
+
 function renderDetails(payload: Extract<HostToWebview, { type: 'commit.details' }>['payload']): void {
   state.selectedHash = payload.hash;
   state.selectedParent = payload.parentHash;
@@ -799,10 +828,18 @@ function renderFiles(): void {
     item.setAttribute('role', 'button');
     item.setAttribute('aria-label', `Open diff for ${file.path}`);
     item.addEventListener('click', activateFile);
+    item.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      openFileMenu(file.path, event.clientX, event.clientY);
+    });
     item.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         activateFile();
+      } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        event.preventDefault();
+        const rect = item.getBoundingClientRect();
+        openFileMenu(file.path, rect.left + 24, rect.top + rect.height);
       }
     });
     filesList.append(item);

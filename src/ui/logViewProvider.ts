@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../common/i18n';
 import * as path from 'node:path';
+import { isPathInside } from '../common/pathSafety';
 import {
   PROTOCOL_VERSION,
   parseWebviewMessage,
@@ -169,6 +170,9 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
           break;
         case 'diff.open':
           await this.openDiff(message.payload.hash, message.payload.parentHash, message.payload.path);
+          break;
+        case 'file.action':
+          await this.runFileAction(message.payload.hash, message.payload.path, message.payload.action);
           break;
         case 'refresh':
           this.refresh();
@@ -365,8 +369,43 @@ export class LogViewProvider implements vscode.WebviewViewProvider, vscode.Dispo
     }
   }
 
-  private async compareWithLocal(hash: string): Promise<void> {
+  private async runFileAction(
+    hash: string,
+    filePath: string,
+    action: 'open' | 'history' | 'copyPath' | 'openRemote',
+  ): Promise<void> {
     const repoId = this.resolveRepoId();
+    if (!repoId) return;
+    const entry = this.deps.registry.get(repoId);
+    if (!entry) return;
+    const absolute = path.resolve(entry.identity.rootPath, filePath);
+    if (!isPathInside(entry.identity.rootPath, absolute)) {
+      void vscode.window.showErrorMessage(t('File is outside the repository.'));
+      return;
+    }
+    const uri = vscode.Uri.file(absolute);
+    switch (action) {
+      case 'open':
+        try {
+          await vscode.window.showTextDocument(uri, { preview: true });
+        } catch {
+          void vscode.window.showErrorMessage(t('Cannot open file: {0}', filePath));
+        }
+        return;
+      case 'history':
+        await vscode.commands.executeCommand('ideagit.fileHistory', uri);
+        return;
+      case 'copyPath':
+        await vscode.env.clipboard.writeText(absolute);
+        vscode.window.setStatusBarMessage(t('Path copied'), 2000);
+        return;
+      case 'openRemote':
+        await vscode.commands.executeCommand('ideagit.openFilePage', repoId, hash, filePath);
+        return;
+    }
+  }
+
+  private async compareWithLocal(hash: string): Promise<void> {    const repoId = this.resolveRepoId();
     if (!repoId) return;
     const entry = this.deps.registry.get(repoId);
     if (!entry) return;

@@ -356,6 +356,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
     vscode.commands.registerCommand('ideagit.openPullRequest', (node?: BranchNode) =>
       hostingService.openPullRequestPage(node?.repoId, node && node.ref.kind === 'branch' ? node.ref.shortName : undefined),
     ),
+    vscode.commands.registerCommand('ideagit.openFilePage', (repoId?: string, ref?: string, filePath?: string) =>
+      hostingService.openFilePage(repoId as RepositoryId | undefined, ref, filePath),
+    ),
     vscode.commands.registerCommand('ideagit.initRepository', async () => {
       const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd();
       const name = await vscode.window.showInputBox({

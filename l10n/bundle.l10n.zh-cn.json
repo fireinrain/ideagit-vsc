@@ -497,5 +497,12 @@
   "Cloning {0}…": "正在克隆 {0}…",
   "Clone failed: {0}": "克隆失败：{0}",
   "Cloned into {0}.": "已克隆到 {0}。",
-  "Open": "打开"
+  "Open": "打开",
+  "Open File": "打开文件",
+  "Show File History": "显示文件历史",
+  "Copy Path": "复制路径",
+  "Open File on Remote": "在远程打开文件",
+  "Cannot open file: {0}": "无法打开文件：{0}",
+  "Path copied": "已复制路径",
+  "No file selected.": "未选择文件。"
 }

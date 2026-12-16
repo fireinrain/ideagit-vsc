@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseRemoteUrl, remoteCommitUrl, remotePullRequestUrl } from '../../src/domain/hosting/hostingUrl';
+import {
+  parseRemoteUrl,
+  remoteCommitUrl,
+  remoteFileUrl,
+  remotePullRequestUrl,
+} from '../../src/domain/hosting/hostingUrl';
 
 describe('parseRemoteUrl', () => {
   it('parses HTTPS remotes and strips credentials', () => {
@@ -91,5 +96,31 @@ describe('remotePullRequestUrl', () => {
   it('falls back to the repository page when a branch is missing', () => {
     expect(remotePullRequestUrl({ ...base, provider: 'github' }, '', 'main')).toBe(base.baseUrl);
     expect(remotePullRequestUrl({ ...base, provider: 'github' }, 'feature', '')).toBe(base.baseUrl);
+  });
+});
+
+describe('remoteFileUrl', () => {
+  const base = {
+    host: 'github.com',
+    owner: 'owner',
+    repository: 'repo',
+    baseUrl: 'https://github.com/owner/repo',
+  };
+
+  it('builds provider-specific file URLs', () => {
+    expect(remoteFileUrl({ ...base, provider: 'github' }, 'abcdef12', 'src/a b.ts')).toBe(
+      'https://github.com/owner/repo/blob/abcdef12/src/a%20b.ts',
+    );
+    expect(remoteFileUrl({ ...base, provider: 'gitlab' }, 'main', 'src/a.ts')).toBe(
+      'https://github.com/owner/repo/-/blob/main/src/a.ts',
+    );
+    expect(remoteFileUrl({ ...base, provider: 'bitbucket' }, 'main', 'src/a.ts')).toBe(
+      'https://github.com/owner/repo/src/main/src/a.ts',
+    );
+  });
+
+  it('rejects unsafe refs and empty paths', () => {
+    expect(remoteFileUrl({ ...base, provider: 'github' }, '--upload-pack=evil', 'a.ts')).toBe(base.baseUrl);
+    expect(remoteFileUrl({ ...base, provider: 'github' }, 'main', '')).toBe(base.baseUrl);
   });
 });

@@ -81,5 +81,6 @@
   "ideagit.command.initRepository.title": "初始化仓库",
   "ideagit.command.openRepositoryFolder.title": "打开文件夹",
   "ideagit.welcome.ideagit.repositories": "未找到 Git 仓库。\n[初始化仓库](command:ideagit.initRepository)\n[打开文件夹](command:ideagit.openRepositoryFolder)\n[克隆仓库](command:ideagit.cloneRepository)",
-  "ideagit.command.cloneRepository.title": "克隆仓库"
+  "ideagit.command.cloneRepository.title": "克隆仓库",
+  "ideagit.command.openFilePage.title": "在远程打开文件"
 }

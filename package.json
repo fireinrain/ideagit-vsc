@@ -2,7 +2,7 @@
   "name": "ideagit-vscode",
   "displayName": "IdeaGit for VS Code",
   "description": "IntelliJ IDEA-style Git workflow workbench for VS Code: Git Log graph, commit details, diff preview and more.",
-  "version": "0.1.32",
+  "version": "0.1.33",
   "publisher": "ideagit",
   "private": true,
   "engines": {
@@ -636,6 +636,15 @@
         "icon": {
           "light": "resources/icons/clone.svg",
           "dark": "resources/icons/clone_dark.svg"
+        }
+      },
+      {
+        "command": "ideagit.openFilePage",
+        "title": "%ideagit.command.openFilePage.title%",
+        "category": "IdeaGit",
+        "icon": {
+          "light": "resources/icons/open.svg",
+          "dark": "resources/icons/open_dark.svg"
         }
       }
     ],

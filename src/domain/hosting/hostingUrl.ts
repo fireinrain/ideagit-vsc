@@ -75,6 +75,27 @@ export function remoteCommitUrl(info: HostingInfo, hash: string): string {
   }
 }
 
+/** Web URL for a file at a revision, falling back to the repository page. */
+export function remoteFileUrl(info: HostingInfo, ref: string, filePath: string): string {
+  if (!ref || !filePath) return info.baseUrl;
+  const safeRef = /^[0-9a-zA-Z._/-]+$/.test(ref) ? ref : undefined;
+  if (!safeRef) return info.baseUrl;
+  const encodedPath = filePath
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+  switch (info.provider) {
+    case 'github':
+      return `${info.baseUrl}/blob/${safeRef}/${encodedPath}`;
+    case 'gitlab':
+      return `${info.baseUrl}/-/blob/${safeRef}/${encodedPath}`;
+    case 'bitbucket':
+      return `${info.baseUrl}/src/${safeRef}/${encodedPath}`;
+    default:
+      return info.baseUrl;
+  }
+}
+
 /** Encodes a branch for a URL path while keeping its slashes readable. */
 function encodeBranchPath(branch: string): string {
   return branch

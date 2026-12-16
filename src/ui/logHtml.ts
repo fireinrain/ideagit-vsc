@@ -24,6 +24,10 @@ export function logStrings(): LogStrings {
     binaryDiffUnavailable: t('Binary file: text preview is not available.'),
     noTextualChanges: t('No textual changes for this file.'),
     diffTruncated: t('… diff truncated …'),
+    menuOpenFile: t('Open File'),
+    menuFileHistory: t('Show File History'),
+    menuCopyPath: t('Copy Path'),
+    menuOpenRemote: t('Open File on Remote'),
   };
 }
 

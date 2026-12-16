@@ -4,7 +4,7 @@ import type { RepositoryId } from '../domain/repository/repositoryId';
 import type { RepositoryRegistry, RegisteredRepository } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
 import { pickRepository } from './repositoryPicker';
-import { parseRemoteUrl, remoteCommitUrl, remotePullRequestUrl, type HostingInfo } from '../domain/hosting/hostingUrl';
+import { parseRemoteUrl, remoteCommitUrl, remoteFileUrl, remotePullRequestUrl, type HostingInfo } from '../domain/hosting/hostingUrl';
 
 /**
  * Opens repository/commit pages on the hosting platform derived from the
@@ -50,6 +50,19 @@ export class HostingService {
     const target = (await entry.git.remoteDefaultBranch(hosting.remote)) ?? 'main';
     const url = remotePullRequestUrl(hosting.info, branch, target);
     await vscode.env.openExternal(vscode.Uri.parse(url));
+  }
+
+  /** Opens a file at a revision on the hosting platform. */
+  async openFilePage(candidate?: RepositoryId, ref?: string, filePath?: string): Promise<void> {
+    const entry = await pickRepository(this.registry, candidate);
+    if (!entry) return;
+    if (!ref || !filePath) {
+      void vscode.window.showErrorMessage(t('No file selected.'));
+      return;
+    }
+    const hosting = await this.resolveHosting(entry);
+    if (!hosting) return;
+    await vscode.env.openExternal(vscode.Uri.parse(remoteFileUrl(hosting.info, ref, filePath)));
   }
 
   private async resolveHosting(

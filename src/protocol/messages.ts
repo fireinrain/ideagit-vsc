@@ -93,6 +93,10 @@ export interface LogStrings {
   binaryDiffUnavailable: string;
   noTextualChanges: string;
   diffTruncated: string;
+  menuOpenFile: string;
+  menuFileHistory: string;
+  menuCopyPath: string;
+  menuOpenRemote: string;
 }
 
 export interface CommitListEntry {
@@ -142,6 +146,7 @@ export type WebviewToHost =
   | Envelope<'commit.select', { hash: string; parentHash?: string }>
   | Envelope<'commit.action', { hash: string; action: CommitAction }>
   | Envelope<'file.select', { hash: string; parentHash: string; path: string }>
+  | Envelope<'file.action', { hash: string; path: string; action: 'open' | 'history' | 'copyPath' | 'openRemote' }>
   | Envelope<'diff.open', { hash: string; parentHash: string; path: string }>
   | Envelope<'layout.save', { panes: Record<string, number> }>
   | Envelope<'open.external', { url: string }>
@@ -253,6 +258,16 @@ export function parseWebviewMessage(raw: unknown): WebviewToHost | undefined {
       const path = readPath(payload['path']);
       if (!hash || !parentHash || !path) return undefined;
       return { ...base, type, payload: { hash, parentHash, path } };
+    }
+    case 'file.action': {
+      const hash = readHash(payload['hash']);
+      const path = readPath(payload['path']);
+      const action = payload['action'];
+      if (!hash || !path) return undefined;
+      if (action !== 'open' && action !== 'history' && action !== 'copyPath' && action !== 'openRemote') {
+        return undefined;
+      }
+      return { ...base, type, payload: { hash, path, action } };
     }
     default:
       return undefined;
