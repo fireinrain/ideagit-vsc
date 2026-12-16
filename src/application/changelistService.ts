@@ -19,6 +19,7 @@ import type { RepositoryRegistry } from './repositoryRegistry';
 import type { Logger } from '../common/logger';
 import { pickRepository } from './repositoryPicker';
 import { t } from '../common/i18n';
+import type { VersionedJsonStore } from '../persistence/versionedJsonStore';
 
 export interface ChangelistTarget {
   repoId: RepositoryId;
@@ -26,22 +27,22 @@ export interface ChangelistTarget {
 }
 
 /**
- * Persists changelist metadata in workspaceState. Every operation is pure
- * metadata: no Git command is executed by this service.
+ * Changelist metadata in a versioned, locked JSON document shared by all
+ * windows of the workspace. Mutations are applied under the lock to the
+ * freshest state, so two windows cannot overwrite each other.
+ * Every operation is pure metadata: no Git command is executed here.
  */
 export class ChangelistService implements vscode.Disposable {
-  private static readonly STORAGE_KEY = 'ideagit.changelists.v1';
-
-  private readonly store: Record<string, RepositoryChangelists>;
+  private store: Record<string, RepositoryChangelists>;
   private readonly _onDidChange = new vscode.EventEmitter<void>();
   readonly onDidChange = this._onDidChange.event;
 
   constructor(
-    private readonly memento: vscode.Memento,
+    private readonly versioned: VersionedJsonStore<Record<string, RepositoryChangelists>>,
     private readonly registry: RepositoryRegistry,
     private readonly logger: Logger,
   ) {
-    this.store = memento.get<Record<string, RepositoryChangelists>>(ChangelistService.STORAGE_KEY, {});
+    this.store = versioned.readSync().data;
   }
 
   get(repoId: RepositoryId, now = Date.now()): RepositoryChangelists {
@@ -62,7 +63,7 @@ export class ChangelistService implements vscode.Disposable {
     if (!name) return;
     const repoId = entry.identity.repoId;
     try {
-      await this.update(repoId, createChangelist(this.get(repoId), name, `cl-${randomUUID()}`, Date.now()));
+      await this.mutate(repoId, (state) => createChangelist(state, name, `cl-${randomUUID()}`, Date.now()));
     } catch (error) {
       this.fail(t('Create changelist failed'), error);
     }
@@ -79,7 +80,7 @@ export class ChangelistService implements vscode.Disposable {
     });
     if (!name) return;
     try {
-      await this.update(picked.repoId, renameChangelist(this.get(picked.repoId), picked.list.id, name, Date.now()));
+      await this.mutate(picked.repoId, (state) => renameChangelist(state, picked.list.id, name, Date.now()));
     } catch (error) {
       this.fail(t('Rename changelist failed'), error);
     }
@@ -99,7 +100,7 @@ export class ChangelistService implements vscode.Disposable {
     );
     if (confirmation !== t('Delete')) return;
     try {
-      await this.update(picked.repoId, deleteChangelist(this.get(picked.repoId), picked.list.id, Date.now()));
+      await this.mutate(picked.repoId, (state) => deleteChangelist(state, picked.list.id, Date.now()));
     } catch (error) {
       this.fail(t('Delete changelist failed'), error);
     }
@@ -109,7 +110,7 @@ export class ChangelistService implements vscode.Disposable {
     const picked = await this.pickList(target);
     if (!picked) return;
     try {
-      await this.update(picked.repoId, setActiveChangelist(this.get(picked.repoId), picked.list.id));
+      await this.mutate(picked.repoId, (state) => setActiveChangelist(state, picked.list.id));
     } catch (error) {
       this.fail(t('Set active changelist failed'), error);
     }
@@ -146,7 +147,7 @@ export class ChangelistService implements vscode.Disposable {
     );
     if (!targetList) return;
     try {
-      await this.update(repoId, assignPath(state, filePath, targetList.list.id));
+      await this.mutate(repoId, (current) => assignPath(current, filePath, targetList.list.id));
     } catch (error) {
       this.fail(t('Move file failed'), error);
     }
@@ -154,8 +155,7 @@ export class ChangelistService implements vscode.Disposable {
 
   /** Assigns several paths to one changelist in a single persisted update. */
   async assignFiles(repoId: RepositoryId, paths: readonly string[], listId: string): Promise<void> {
-    const state = this.get(repoId);
-    await this.update(repoId, assignPaths(state, paths, listId));
+    await this.mutate(repoId, (state) => assignPaths(state, paths, listId));
   }
 
   /** Migrates assignments when Git reports renames. Called by the tree on refresh. */
@@ -164,9 +164,7 @@ export class ChangelistService implements vscode.Disposable {
       .filter((change) => change.originalPath)
       .map((change) => ({ from: change.originalPath as string, to: change.path }));
     if (renames.length === 0) return;
-    const state = this.get(repoId);
-    const migrated = migrateRenamedPaths(state, renames);
-    if (migrated !== state) await this.update(repoId, migrated);
+    await this.mutate(repoId, (state) => migrateRenamedPaths(state, renames));
   }
 
   private async pickList(
@@ -190,9 +188,20 @@ export class ChangelistService implements vscode.Disposable {
     return picked ? { repoId: entry.identity.repoId, list: picked.list } : undefined;
   }
 
-  private async update(repoId: RepositoryId, state: RepositoryChangelists): Promise<void> {
-    this.store[repoId] = state;
-    await this.memento.update(ChangelistService.STORAGE_KEY, this.store);
+  private async mutate(
+    repoId: RepositoryId,
+    mutator: (state: RepositoryChangelists) => RepositoryChangelists,
+  ): Promise<void> {
+    let changed = false;
+    const result = await this.versioned.mutate((data) => {
+      const current = ensureChangelists(data[repoId], Date.now());
+      const next = mutator(current);
+      if (next === current) return data;
+      changed = true;
+      return { ...data, [repoId]: next };
+    });
+    if (!changed) return;
+    this.store = result.data;
     this._onDidChange.fire();
   }
 

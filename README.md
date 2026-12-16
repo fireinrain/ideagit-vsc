@@ -79,8 +79,8 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   Shelf data lives in the extension's global storage - not in your repository.
 - Changelists view: create / rename / delete / set active changelists and move
   changed files between them. This is plugin metadata only - it never runs
-  `git add` or changes the index. Assignments persist in `workspaceState` and
-  follow Git renames.
+  `git add` or changes the index. Assignments persist in workspace storage
+  shared across windows (locked, versioned JSON) and follow Git renames.
 - Worktrees view (native tree): list, create with a new or existing branch,
   open in a new window, lock/unlock, prune stale metadata, and remove only when
   clean and not open in the workspace.

@@ -20,6 +20,8 @@ import { ShelfService } from './application/shelfService';
 import { ShelfStore } from './persistence/shelfStore';
 import { LayoutStore } from './persistence/layoutStore';
 import { CommitMessageStore } from './persistence/commitMessageStore';
+import { VersionedJsonStore } from './persistence/versionedJsonStore';
+import type { RepositoryChangelists } from './domain/changelist/changelistState';
 import { BranchTreeProvider, type BranchNode } from './ui/branchTree';
 import { BranchService } from './application/branchService';
 import { FileHistoryController } from './ui/fileHistoryController';
@@ -67,7 +69,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<IdeaGi
   const commitActions = new CommitActionsService(registry, refreshCoordinator, logger);
   const stashService = new StashService(registry, refreshCoordinator, logger);
   const worktreeService = new WorktreeService(registry, refreshCoordinator, logger);
-  const changelistService = new ChangelistService(context.workspaceState, registry, logger);
+  const changelistFile = path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'changelists.json');
+  const changelistJson = new VersionedJsonStore<Record<string, RepositoryChangelists>>(changelistFile, () => ({}));
+  // One-time migration from the old per-window workspaceState.
+  const legacyChangelists = context.workspaceState.get<Record<string, RepositoryChangelists>>(
+    'ideagit.changelists.v1',
+  );
+  if (legacyChangelists && Object.keys(legacyChangelists).length > 0 && changelistJson.readSync().version === 0) {
+    await changelistJson.mutate((data) => ({ ...legacyChangelists, ...data }));
+    await context.workspaceState.update('ideagit.changelists.v1', undefined);
+  }
+  const changelistService = new ChangelistService(changelistJson, registry, logger);
   const shelfService = new ShelfService(
     registry,
     refreshCoordinator,
