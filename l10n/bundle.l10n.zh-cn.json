@@ -471,5 +471,12 @@
   "Nothing to amend: the repository has no commits.": "没有可修订的内容：仓库还没有提交。",
   "No recent commit messages.": "没有最近的提交消息。",
   "multi-line": "多行",
-  "File is not part of the selected change group.": "文件不属于所选变更分组。"
+  "File is not part of the selected change group.": "文件不属于所选变更分组。",
+  "Keep order": "保持顺序",
+  "Reorder commits…": "调整提交顺序…",
+  "Adjust commit order before rebasing?": "是否在变基前调整提交顺序？",
+  "Move up": "上移",
+  "Move down": "下移",
+  "Reorder Commits": "调整提交顺序",
+  "Use the arrow buttons to move commits, then press Enter": "使用箭头按钮移动提交，然后按回车"
 }

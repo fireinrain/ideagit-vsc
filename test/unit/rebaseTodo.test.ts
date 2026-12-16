@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRebaseTodo,
   escapeSingleQuotes,
+  moveItem,
   summarizeActions,
   validateTodo,
   type RebaseAction,
@@ -74,5 +75,18 @@ describe('validateTodo', () => {
 
   it('accepts reword exec lines after a leading pick', () => {
     expect(validateTodo(['pick aaa', "exec git commit --amend -F '/tmp/a.txt'", 'pick bbb'])).toBeUndefined();
+  });
+});
+
+describe('moveItem', () => {
+  it('moves items up and down', () => {
+    expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('is a no-op for invalid or identical positions', () => {
+    expect(moveItem(['a', 'b'], 0, 0)).toEqual(['a', 'b']);
+    expect(moveItem(['a', 'b'], -1, 1)).toEqual(['a', 'b']);
+    expect(moveItem(['a', 'b'], 0, 5)).toEqual(['a', 'b']);
   });
 });

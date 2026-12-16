@@ -65,7 +65,7 @@
 [x] Next/previous conflict navigation (opens the merge editor, wraps around)
 [x] Commit actions: create tag, reset here (soft/mixed; hard needs typed confirmation), compare with local
 [~] Conflict diff/open uses an empty document for the "ours" side
-[~] Interactive rebase (QuickPick todo editor: pick/edit/reword/squash/fixup/drop; no drag reorder; reword edits the subject and keeps the body)
+[x] Interactive rebase (QuickPick todo editor: pick/edit/reword/squash/fixup/drop; arrow-button reordering; reword edits the subject and keeps the body)
 [~] File history / blame (history follows renames + revision↔working-tree diff; blame read-only view)
 [x] Compare two revisions (refs -> changed file list -> per-file native diff; binary files skipped)
 [~] Operation state is re-read from Git after reload; no dedicated persisted UI state

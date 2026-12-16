@@ -41,6 +41,15 @@ export function summarizeActions(actions: ReadonlyMap<string, RebaseAction>): st
   return [...counts].map(([action, count]) => `${count} ${action}`).join(', ');
 }
 
+/** Returns a copy with one item moved; out-of-range moves are no-ops. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  if (from === to || from < 0 || to < 0 || from >= next.length || to >= next.length) return next;
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item as T);
+  return next;
+}
+
 /**
  * Validates a todo list: at least one commit must remain, and the first
  * remaining entry cannot squash/fixup into nothing.

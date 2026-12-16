@@ -9,7 +9,7 @@ import type { RefreshCoordinator } from './refreshCoordinator';
 import type { Logger } from '../common/logger';
 import type { ParsedLogEntry } from '../git/parsers/log';
 import { pickRepository } from './repositoryPicker';
-import { buildRebaseTodo, summarizeActions, validateTodo, type RebaseAction } from './rebaseTodo';
+import { buildRebaseTodo, moveItem, summarizeActions, validateTodo, type RebaseAction } from './rebaseTodo';
 
 /**
  * Interactive rebase without leaving the extension: the todo list is collected
@@ -76,7 +76,9 @@ export class InteractiveRebaseService {
       rewordMessages.set(commit.hash, body ? `${next}\n${body}` : next);
     }
 
-    const invalid = validateTodo(buildRebaseTodo(commits, actions, (hash) => `<${hash.slice(0, 8)}>`));
+    const ordered = await this.maybeReorder(commits, actions);
+
+    const invalid = validateTodo(buildRebaseTodo(ordered, actions, (hash) => `<${hash.slice(0, 8)}>`));
     if (invalid) {
       void vscode.window.showErrorMessage(invalid);
       return;
@@ -89,7 +91,66 @@ export class InteractiveRebaseService {
     );
     if (confirmation !== t('Rebase')) return;
 
-    await this.execute(entry, chosenBase, commits, actions, rewordMessages);
+    await this.execute(entry, chosenBase, ordered, actions, rewordMessages);
+  }
+
+  private async maybeReorder(
+    commits: ParsedLogEntry[],
+    actions: Map<string, RebaseAction>,
+  ): Promise<ParsedLogEntry[]> {
+    const choice = await vscode.window.showQuickPick(
+      [
+        { label: t('Keep order'), value: false },
+        { label: t('Reorder commits…'), value: true },
+      ],
+      { placeHolder: t('Adjust commit order before rebasing?') },
+    );
+    if (!choice || !choice.value) return commits;
+    return this.reorderCommits(commits, actions);
+  }
+
+  private async reorderCommits(
+    commits: ParsedLogEntry[],
+    actions: Map<string, RebaseAction>,
+  ): Promise<ParsedLogEntry[]> {
+    interface ReorderItem extends vscode.QuickPickItem {
+      index: number;
+      buttons: vscode.QuickInputButton[];
+    }
+
+    let ordered = [...commits];
+    const buildItems = (): ReorderItem[] =>
+      ordered.map((commit, index) => ({
+        label: `${index + 1}. ${actions.get(commit.hash) ?? 'pick'} ${commit.hash.slice(0, 8)} ${commit.message.split('\n')[0] ?? ''}`,
+        index,
+        buttons: [
+          { iconPath: new vscode.ThemeIcon('arrow-up'), tooltip: t('Move up') },
+          { iconPath: new vscode.ThemeIcon('arrow-down'), tooltip: t('Move down') },
+        ],
+      }));
+
+    const quickPick = vscode.window.createQuickPick<ReorderItem>();
+    quickPick.title = t('Reorder Commits');
+    quickPick.placeholder = t('Use the arrow buttons to move commits, then press Enter');
+    quickPick.items = buildItems();
+
+    return new Promise<ParsedLogEntry[]>((resolve) => {
+      let done = false;
+      const finish = (): void => {
+        if (done) return;
+        done = true;
+        resolve(ordered);
+        quickPick.dispose();
+      };
+      quickPick.onDidTriggerItemButton((event) => {
+        const target = event.button === event.item.buttons[0] ? event.item.index - 1 : event.item.index + 1;
+        ordered = moveItem(ordered, event.item.index, target);
+        quickPick.items = buildItems();
+      });
+      quickPick.onDidAccept(finish);
+      quickPick.onDidHide(finish);
+      quickPick.show();
+    });
   }
 
   private async pickBase(entry: RegisteredRepository): Promise<string | undefined> {

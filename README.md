@@ -93,10 +93,10 @@ This is a work in progress. The current milestone is **Phase 1: Git Log MVP**.
   tree diff; blame opens a read-only line attribution view.
 - Compare two revisions (branch/tag/HEAD): changed file list with rename
   detection and a per-file native diff.
-- Interactive rebase (initial version): pick/edit/reword/squash/fixup/drop
-  chosen through prompts, executed with a fixed sequence editor; conflicts keep
-  the rebase state and use Continue / Skip / Abort. Reordering is not available
-  yet.
+- Interactive rebase: pick/edit/reword/squash/fixup/drop chosen through
+  prompts, optional reordering with arrow buttons, executed with a fixed
+  sequence editor; conflicts keep the rebase state and use Continue / Skip /
+  Abort.
 - Diagnostics: `IdeaGit: Show Diagnostics` (versions, repository layout, HEAD
   and operation state, recent Git commands with messages/filters/URLs redacted)
   and `IdeaGit: Export Diagnostics`.
